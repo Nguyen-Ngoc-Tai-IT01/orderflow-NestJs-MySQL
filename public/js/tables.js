@@ -2,7 +2,7 @@
    ORDERFLOW - TRANG BÀN ĂN
    File: public/js/tables.js
    API: GET/POST /tables, PATCH/DELETE /tables/:id,
-        POST/DELETE /tables/:id/reservation
+        POST/DELETE /tables/:id/reservation, GET/POST /orders
    ===================================================== */
 (function () {
   'use strict';
@@ -22,8 +22,17 @@
     RESERVED: 'info',
   };
 
+  const ORDER_STATUS_LABEL = {
+    PENDING: 'Chờ xác nhận',
+    PREPARING: 'Đang chế biến',
+    READY: 'Sẵn sàng',
+    SERVED: 'Đã phục vụ',
+  };
+
   const state = {
     tables: [],
+    orders: [],
+    ordersError: '',
     status: 'ALL',
     search: '',
     error: '',
@@ -32,13 +41,27 @@
 
   const $ = (id) => document.getElementById(id);
 
+  function displayOrderCode(code) {
+    const value = String(code || '');
+    const oldCode = value.match(/^((?:mv|tb)-)ORD-\d{8}-([0-9a-f-]{8,36})$/i);
+    return oldCode ? `${oldCode[1]}${oldCode[2].replace(/-/g, '').slice(0, 4).toUpperCase()}` : value;
+  }
+
   /* ---------------- Tải dữ liệu ---------------- */
   async function load({ silent = false } = {}) {
     if (!silent) util.setLoading(true);
 
     try {
-      const data = await http.get('/tables');
+      const [tablesResult, ordersResult] = await Promise.allSettled([
+        http.get('/tables'),
+        http.get('/orders?page=1&limit=100&sortBy=createdAt&order=DESC&includeUnpaid=true'),
+      ]);
+      if (tablesResult.status === 'rejected') throw tablesResult.reason;
+      const data = tablesResult.value;
       state.tables = Array.isArray(data) ? data : [];
+      state.ordersError = ordersResult.status === 'rejected' ? ordersResult.reason.message : '';
+      const orderData = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
+      state.orders = Array.isArray(orderData) ? orderData : orderData?.data || [];
       state.error = '';
     } catch (error) {
       if (silent) return;
@@ -82,6 +105,7 @@
 
   function actionButtons(table) {
     const id = h(table.id);
+    const tableStatus = activeOrderForTable(table) ? 'OCCUPIED' : table.status;
     const disabled = state.busy.has(table.id) ? 'disabled' : '';
     const btn = (action, label, icon, cls = 'of-btn-ghost') =>
       `<button type="button" class="of-btn of-btn-sm ${cls}" data-action="${action}"
@@ -94,17 +118,29 @@
 
     const main = [];
 
-    if (table.status === 'AVAILABLE') {
-      main.push(btn('seat', 'Nhận khách', 'bi-person-check', 'of-btn-primary'));
+    if (tableStatus === 'AVAILABLE') {
+      main.push(btn('create-order', 'Tạo đơn', 'bi-receipt', 'of-btn-primary'));
       main.push(btn('reserve', 'Đặt bàn', 'bi-calendar-plus'));
-    } else if (table.status === 'RESERVED') {
-      main.push(btn('seat', 'Nhận khách', 'bi-person-check', 'of-btn-primary'));
+    } else if (tableStatus === 'RESERVED') {
+      main.push(btn('create-order', 'Nhận khách & tạo đơn', 'bi-receipt', 'of-btn-primary'));
       main.push(btn('cancel-reservation', 'Hủy đặt', 'bi-calendar-x'));
     } else {
-      main.push(btn('free', 'Trả bàn', 'bi-box-arrow-right', 'of-btn-primary'));
+      if (tableStatus === 'OCCUPIED' && activeOrderForTable(table)) {
+        const currentOrder = activeOrderForTable(table);
+        if (currentOrder.paymentStatus === 'UNPAID') {
+          main.push(`<button type="button" class="of-btn of-btn-sm of-btn-primary"
+                            data-action="resume-payment" data-id="${h(currentOrder.id)}" ${disabled}>
+                      <i class="bi bi-credit-card"></i> Tiếp tục thanh toán
+                    </button>`);
+        } else {
+          main.push('<span class="pg-order-running"><i class="bi bi-hourglass-split"></i> Đơn đang xử lý</span>');
+        }
+      } else {
+        main.push(btn('free', 'Trả bàn', 'bi-box-arrow-right', 'of-btn-primary'));
+      }
     }
 
-    const canDelete = table.status !== 'OCCUPIED';
+    const canDelete = tableStatus !== 'OCCUPIED';
 
     return `
       <div class="pg-table-actions">${main.join('')}</div>
@@ -116,6 +152,25 @@
             : `<button type="button" class="pg-icon-btn" disabled
                        title="Không thể xóa bàn đang phục vụ"><i class="bi bi-trash"></i></button>`
         }
+      </div>`;
+  }
+
+  function activeOrderForTable(table) {
+    return state.orders.find((order) =>
+      order.orderType === 'Dine-in' &&
+      order.tableNumber === table.tableNumber &&
+      ['PENDING', 'PREPARING', 'READY'].includes(String(order.status).toUpperCase()),
+    );
+  }
+
+  function renderTableOrder(table) {
+    const order = activeOrderForTable(table);
+    if (!order) return '';
+    const status = String(order.status).toUpperCase();
+    return `
+      <div class="pg-table-order">
+        <strong title="${h(order.code)}"><i class="bi bi-receipt"></i> ${h(displayOrderCode(order.code))}</strong>
+        <span>${order.paymentStatus === 'UNPAID' ? 'Chờ thanh toán' : h(ORDER_STATUS_LABEL[status] || status)} · ${h(fmt.currency(order.totalAmount))}</span>
       </div>`;
   }
 
@@ -137,24 +192,60 @@
   }
 
   function renderCard(table) {
+    const activeOrder = activeOrderForTable(table);
+    const status = activeOrder ? 'OCCUPIED' : table.status;
     return `
-      <article class="pg-table-card is-${h(String(table.status).toLowerCase())}">
+      <article class="pg-table-card is-${h(String(status).toLowerCase())}">
         <div class="pg-table-top">
           <div class="pg-table-no">${h(table.tableNumber)}</div>
-          <span class="pg-badge pg-badge-${STATUS_BADGE[table.status] || 'muted'}">
-            ${h(STATUS_LABEL[table.status] || table.status)}
+          <span class="pg-badge pg-badge-${STATUS_BADGE[status] || 'muted'}">
+            ${h(STATUS_LABEL[status] || status)}
           </span>
         </div>
         <div class="pg-table-meta">
           <i class="bi bi-people"></i> Sức chứa ${table.capacity} người
         </div>
         ${customerBlock(table)}
+        ${renderTableOrder(table)}
         ${actionButtons(table)}
       </article>`;
   }
 
+  function renderTakeawayOrders() {
+    const grid = $('takeawayGrid');
+    const orders = state.orders.filter((order) =>
+      order.orderType === 'Takeaway' && String(order.status).toUpperCase() !== 'CANCELLED',
+    );
+
+    if (state.ordersError) {
+      grid.innerHTML = `<p class="create-order-error">Không tải được đơn mang về: ${h(state.ordersError)}</p>`;
+      return;
+    }
+
+    if (!orders.length) {
+      grid.innerHTML = '<p class="takeaway-empty">Chưa có đơn mang về.</p>';
+      return;
+    }
+
+    grid.innerHTML = orders.map((order) => {
+      const status = String(order.status).toUpperCase();
+      const completed = status === 'SERVED';
+      return `
+        <article class="pg-takeaway-card ${completed ? 'is-completed' : 'is-active'}">
+          <div class="pg-takeaway-top">
+            <strong title="${h(order.code)}">${h(displayOrderCode(order.code))}</strong>
+            <span class="pg-badge pg-badge-${completed ? 'success' : 'warning'}">${h(ORDER_STATUS_LABEL[status] || status)}</span>
+          </div>
+          <div class="pg-takeaway-meta"><i class="bi bi-bag"></i> Mang về · ${h(order.customerName || 'Khách lẻ')}</div>
+          <div class="pg-takeaway-total"><span>Tổng tiền</span><strong>${h(fmt.currency(order.totalAmount))}</strong></div>
+          ${order.paymentStatus === 'UNPAID' ? `<button type="button" class="of-btn of-btn-sm of-btn-primary" data-action="resume-payment" data-id="${h(order.id)}">Tiếp tục thanh toán</button>` : ''}
+        </article>`;
+    }).join('');
+  }
+
   function render() {
     renderStats();
+    renderTakeawayOrders();
 
     const grid = $('tableGrid');
 
@@ -202,12 +293,13 @@
     return state.tables.find((t) => t.id === id);
   }
 
-  async function seatGuests(table) {
-    await runAction(
-      table.id,
-      () => http.patch(`/tables/${encodeURIComponent(table.id)}`, { status: 'OCCUPIED' }),
-      `Bàn ${table.tableNumber} đang phục vụ khách.`,
-    );
+  function createTableOrder(table) {
+    const params = new URLSearchParams({ orderType: 'Dine-in', tableNumber: table.tableNumber });
+    window.location.href = `/order-create.html?${params.toString()}`;
+  }
+
+  function resumePayment(orderId) {
+    window.location.href = `/order-create.html?resume=${encodeURIComponent(orderId)}`;
   }
 
   async function freeTable(table) {
@@ -363,6 +455,9 @@
 
     $('refreshButton').addEventListener('click', () => load());
     $('addTable').addEventListener('click', () => tableForm());
+    $('createTakeawayOrder').addEventListener('click', () => {
+      window.location.href = '/order-create.html?orderType=Takeaway';
+    });
 
     $('tableGrid').addEventListener('click', (event) => {
       const button = event.target.closest('[data-action]');
@@ -371,11 +466,12 @@
       const { action, id } = button.dataset;
 
       if (action === 'reload') return load();
+      if (action === 'resume-payment') return resumePayment(id);
 
       const table = findTable(id);
       if (!table) return;
 
-      if (action === 'seat') seatGuests(table);
+      if (action === 'create-order') createTableOrder(table);
       if (action === 'free') freeTable(table);
       if (action === 'edit') tableForm(table);
       if (action === 'delete') deleteTable(table);
@@ -384,6 +480,11 @@
       if (action === 'reserve') {
         reservationModal({ table, onSaved: () => load({ silent: true }) });
       }
+    });
+
+    $('takeawayGrid').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-action="resume-payment"]');
+      if (button) resumePayment(button.dataset.id);
     });
 
     util.onSearch((query) => {

@@ -14,11 +14,12 @@
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/orders-extra.css">
     <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/readable-fonts.css">
 </head>
 
 <body data-page="customers"
       data-title="Khách hàng"
-      data-subtitle="Thông tin khách tổng hợp từ đơn hàng và đặt bàn."
+      data-subtitle="Quản lý thành viên, điểm tích lũy và hạng khách hàng."
       data-search-placeholder="Tìm tên khách, số điện thoại...">
 
 <div class="app-container">
@@ -28,38 +29,30 @@
         <div id="shellHeader"></div>
 
         <div class="dashboard-content">
-            <section class="statistics-grid">
-                <article class="stat-card">
+            <section class="statistics-grid customer-tier-grid">
+                <article class="stat-card customer-tier-card tier-card-silver">
                     <div class="stat-card-header">
-                        <span>Tổng khách</span>
-                        <div class="stat-icon purple"><i class="bi bi-people"></i></div>
+                        <span>HẠNG BẠC</span>
+                        <div class="stat-icon"><i class="bi bi-award"></i></div>
                     </div>
-                    <h2 id="statTotal">0</h2>
-                    <p>Khách có tên trong hệ thống</p>
+                    <h2 id="statSilver">0</h2>
+                    <p>Thành viên · 0–9.999 điểm</p>
                 </article>
-                <article class="stat-card">
+                <article class="stat-card customer-tier-card tier-card-gold">
                     <div class="stat-card-header">
-                        <span>Khách quen</span>
-                        <div class="stat-icon green"><i class="bi bi-heart"></i></div>
+                        <span>HẠNG VÀNG</span>
+                        <div class="stat-icon"><i class="bi bi-award-fill"></i></div>
                     </div>
-                    <h2 id="statLoyal">0</h2>
-                    <p>Từ 3 đơn đã phục vụ trở lên</p>
+                    <h2 id="statGold">0</h2>
+                    <p>Thành viên · 10.000–24.999 điểm</p>
                 </article>
-                <article class="stat-card">
+                <article class="stat-card customer-tier-card tier-card-platinum">
                     <div class="stat-card-header">
-                        <span>Đang đặt bàn</span>
-                        <div class="stat-icon orange"><i class="bi bi-calendar-check"></i></div>
+                        <span>HẠNG BẠCH KIM</span>
+                        <div class="stat-icon"><i class="bi bi-gem"></i></div>
                     </div>
-                    <h2 id="statReserved">0</h2>
-                    <p>Khách đang giữ bàn</p>
-                </article>
-                <article class="stat-card">
-                    <div class="stat-card-header">
-                        <span>Tổng chi tiêu</span>
-                        <div class="stat-icon blue"><i class="bi bi-cash-coin"></i></div>
-                    </div>
-                    <h2 id="statSpent">0</h2>
-                    <p>Từ các đơn đã phục vụ</p>
+                    <h2 id="statPlatinum">0</h2>
+                    <p>Thành viên · từ 25.000 điểm</p>
                 </article>
             </section>
 
@@ -67,11 +60,14 @@
                 <div class="section-header">
                     <div>
                         <h2>Danh sách khách hàng</h2>
-                        <p>Hệ thống không có bảng khách riêng, dữ liệu được tổng hợp từ đơn hàng và đặt bàn.</p>
+                        <p>Điểm được cộng khi thanh toán: mỗi 10.000 đ nhận 100 điểm.</p>
                     </div>
                     <div class="pg-actions-bar">
                         <button type="button" class="refresh-button" id="refreshButton">
                             <i class="bi bi-arrow-clockwise"></i> Làm mới
+                        </button>
+                        <button type="button" class="of-btn of-btn-primary" id="addCustomerButton">
+                            <i class="bi bi-person-plus"></i> Thêm thành viên
                         </button>
                     </div>
                 </div>
@@ -79,14 +75,16 @@
                 <div class="order-toolbar">
                     <div class="order-tabs" id="pageTabs">
                         <button type="button" class="tab-button active" data-tab="ALL">Tất cả <span id="countAll">0</span></button>
-                        <button type="button" class="tab-button" data-tab="RESERVED">Đang đặt bàn <span id="countReserved">0</span></button>
-                        <button type="button" class="tab-button" data-tab="LOYAL">Khách quen <span id="countLoyal">0</span></button>
+                        <button type="button" class="tab-button" data-tab="SILVER">Bạc <span id="countSilver">0</span></button>
+                        <button type="button" class="tab-button" data-tab="GOLD">Vàng <span id="countGold">0</span></button>
+                        <button type="button" class="tab-button" data-tab="PLATINUM">Bạch kim <span id="countPlatinum">0</span></button>
                     </div>
 
                     <div class="order-sort">
                         <i class="bi bi-sort-down"></i>
                         <select id="sortCustomers">
                             <option value="spent">Chi tiêu cao nhất</option>
+                            <option value="points">Điểm tích lũy cao nhất</option>
                             <option value="orders">Nhiều đơn nhất</option>
                             <option value="recent">Gần đây nhất</option>
                             <option value="name">Tên A → Z</option>
@@ -104,6 +102,7 @@
                         <thead>
                             <tr>
                                 <th>Khách hàng</th>
+                                <th>Hạng & tiến độ</th>
                                 <th class="center">Số đơn</th>
                                 <th class="center">Phục vụ / Hủy</th>
                                 <th class="num">Chi tiêu</th>
@@ -130,6 +129,6 @@
 <!-- Thứ tự quan trọng -->
 <script src="/js/common.js"></script>
 <script src="/js/pages-common.js"></script>
-<script src="/js/customers.js"></script>
+<script src="/js/customers.js?v=checkout-member-return-v2-20261126"></script>
 </body>
 </html>

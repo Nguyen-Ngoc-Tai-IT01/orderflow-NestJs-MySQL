@@ -15,6 +15,9 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
+import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
+import { UpdateOrderItemPreparedDto } from './dto/update-order-item-prepared.dto';
+import { UpdateOrderCustomerDto } from './dto/update-order-customer.dto';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
@@ -43,6 +46,44 @@ export class OrdersController {
     id: string,
   ) {
     return this.ordersService.findOne(id);
+  }
+
+  @Patch(':id/items/:itemId/prepared')
+  updateItemPrepared(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('itemId', new ParseUUIDPipe({ version: '4' })) itemId: string,
+    @Body() dto: UpdateOrderItemPreparedDto,
+  ) {
+    return this.ordersService.updateItemPrepared(id, itemId, dto.isPrepared);
+  }
+
+  @Get(':id/payment-qr')
+  getPaymentQr(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    return this.ordersService.getPaymentQr(id);
+  }
+
+  @Patch(':id/payment-method')
+  updatePaymentMethod(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: ConfirmPaymentDto,
+  ) {
+    return this.ordersService.updatePaymentMethod(id, dto.paymentMethod);
+  }
+
+  @Patch(':id/customer')
+  updateCustomer(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: UpdateOrderCustomerDto,
+  ) {
+    return this.ordersService.updateCustomer(id, dto.customerName, dto.customerPhone);
+  }
+
+  @Patch(':id/payment')
+  confirmPayment(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: ConfirmPaymentDto,
+  ) {
+    return this.ordersService.markPaid(id, dto.paymentMethod);
   }
 
   // PATCH /orders/:id/status

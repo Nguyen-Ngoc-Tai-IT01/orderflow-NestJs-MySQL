@@ -3,7 +3,7 @@
    File: public/js/staff.js
    API: GET/POST /users, PATCH/DELETE /users/:id
    Trường: username, password, fullName,
-           role (Admin | Chef | Waiter), isActive
+           role (Admin | Manager | Employee), isActive
    Mật khẩu chỉ được gửi lên khi tạo mới hoặc khi đổi.
    Hiển thị KHÔNG BAO GIỜ đọc trường password.
    ===================================================== */
@@ -13,9 +13,13 @@
   const { fmt, ui, http, util, formModal } = window.OF;
   const h = fmt.escapeHTML;
 
-  const ROLE_LABEL = { Admin: 'Quản trị viên', Chef: 'Đầu bếp', Waiter: 'Phục vụ' };
-  const ROLE_BADGE = { Admin: 'purple', Chef: 'warning', Waiter: 'info' };
-  const ROLE_AVATAR = { Admin: 'purple', Chef: 'orange', Waiter: 'blue' };
+  const ROLE_LABEL = {
+    Admin: 'Quản trị viên',
+    Manager: 'Quản lý',
+    Employee: 'Nhân viên',
+  };
+  const ROLE_BADGE = { Admin: 'purple', Manager: 'warning', Employee: 'info' };
+  const ROLE_AVATAR = { Admin: 'purple', Manager: 'orange', Employee: 'blue' };
 
   const state = {
     users: [],
@@ -70,13 +74,13 @@
 
     $('statTotal').textContent = state.users.length;
     $('statAdmin').textContent = count('Admin');
-    $('statChef').textContent = count('Chef');
-    $('statWaiter').textContent = count('Waiter');
+    $('statManager').textContent = count('Manager');
+    $('statEmployee').textContent = count('Employee');
 
     $('countAll').textContent = state.users.length;
     $('countAdmin').textContent = count('Admin');
-    $('countChef').textContent = count('Chef');
-    $('countWaiter').textContent = count('Waiter');
+    $('countManager').textContent = count('Manager');
+    $('countEmployee').textContent = count('Employee');
   }
 
   function renderRow(user) {
@@ -183,7 +187,7 @@
               ${Object.entries(ROLE_LABEL)
                 .map(
                   ([value, label]) =>
-                    `<option value="${value}" ${(user?.role || 'Waiter') === value ? 'selected' : ''}>${label}</option>`,
+                    `<option value="${value}" ${(user?.role || 'Employee') === value ? 'selected' : ''}>${label}</option>`,
                 )
                 .join('')}
             </select>

@@ -5,23 +5,29 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { randomUUID } from 'crypto';
+import { randomInt } from 'crypto';
 
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 
 import { Menu } from '../../menu/entities/menu.entity';
-import { Inventory } from '../../inventory/entities/inventory.entity';
+import { OrderType } from '../../../common/enums/order.enum';
 import {
-  InventoryTransaction,
-  InventoryTxType,
-} from '../../inventory/entities/inventory-transaction.entity';
-import { MenuItemIngredient } from '../../menu/entities/menu-item-ingredient.entity';
+  RestaurantTable,
+  TableStatus,
+} from '../../tables/entities/restaurant-table.entity';
 
 import { CreateOrderDto } from '../dto/create-order.dto';
 import { QueryOrderDto } from '../dto/query-order.dto';
 
-import { Order, OrderStatus } from '../entities/order.entity';
+import {
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+} from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
+import { CustomersService } from '../../customer.module';
+import { PromotionsService } from '../../promotions/promotions.service';
 
 import { assertCanTransition } from './order-state-machine';
 
@@ -32,17 +38,64 @@ export class OrdersService {
     private readonly orderRepository: Repository<Order>,
 
     private readonly dataSource: DataSource,
+
+    private readonly customersService: CustomersService,
+
+    private readonly promotionsService: PromotionsService,
   ) {}
+
+  private async generateOrderCode(
+    manager: EntityManager,
+    orderType: OrderType,
+  ): Promise<string> {
+    const prefix = orderType === OrderType.TAKEAWAY ? 'mv' : 'tb';
+    const pattern = `${prefix}-%`;
+    const rows = await manager
+      .getRepository(Order)
+      .createQueryBuilder('order')
+      .select('order.code', 'code')
+      .where('order.code LIKE :pattern', { pattern })
+      .getRawMany<{ code: string }>();
+    const used = new Set(
+      rows
+        .map(({ code }) => code.match(new RegExp(`^${prefix}-(\\d{4})$`, 'i'))?.[1])
+        .filter((suffix): suffix is string => Boolean(suffix)),
+    );
+    const start = randomInt(0, 10_000);
+
+    for (let offset = 0; offset < 10_000; offset += 1) {
+      const suffix = String((start + offset) % 10_000).padStart(4, '0');
+      if (!used.has(suffix)) return `${prefix}-${suffix}`;
+    }
+
+    throw new BadRequestException(`Đã hết mã đơn dạng ${prefix}-0000 đến ${prefix}-9999`);
+  }
 
   // =====================================================
   // 1. TẠO ĐƠN HÀNG
   // =====================================================
 
   async create(dto: CreateOrderDto): Promise<Order> {
+    const orderType = dto.orderType ?? OrderType.DINE_IN;
+
     // Kiểm tra dữ liệu cơ bản ngay cả khi service
     // được gọi trực tiếp mà không thông qua Controller.
-    if (!dto.tableNumber?.trim()) {
-      throw new BadRequestException('Số bàn không được để trống');
+    if (
+      orderType !== OrderType.DINE_IN &&
+      orderType !== OrderType.TAKEAWAY
+    ) {
+      throw new BadRequestException('Loại đơn hàng không hợp lệ');
+    }
+
+    if (
+      dto.paymentMethod !== undefined &&
+      !Object.values(PaymentMethod).includes(dto.paymentMethod)
+    ) {
+      throw new BadRequestException('Phương thức thanh toán không hợp lệ');
+    }
+
+    if (orderType === OrderType.DINE_IN && !dto.tableNumber?.trim()) {
+      throw new BadRequestException('Vui lòng chọn bàn ăn');
     }
 
     if (!Array.isArray(dto.items) || dto.items.length === 0) {
@@ -62,6 +115,23 @@ export class OrdersService {
     }
 
     return this.dataSource.transaction(async (manager) => {
+      let diningTable: RestaurantTable | null = null;
+      if (orderType === OrderType.DINE_IN) {
+        diningTable = await manager.findOne(RestaurantTable, {
+          where: { tableNumber: dto.tableNumber!.trim() },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!diningTable) {
+          throw new NotFoundException('Không tìm thấy bàn đã chọn');
+        }
+        if (
+          diningTable.status !== TableStatus.AVAILABLE &&
+          diningTable.status !== TableStatus.RESERVED
+        ) {
+          throw new BadRequestException('Bàn đã chọn đang có đơn phục vụ');
+        }
+      }
+
       // Lấy danh sách ID món ăn không trùng lặp.
       const menuIds = [...new Set(dto.items.map((item) => item.menuItemId))];
 
@@ -96,102 +166,6 @@ export class OrdersService {
         }
       }
 
-      // Lấy công thức nguyên liệu của các món.
-      const recipes = await manager.find(MenuItemIngredient, {
-        where: {
-          menuItemId: In(menuIds),
-        },
-      });
-
-      // Kiểm tra món nào chưa có công thức.
-      const menuIdsWithRecipes = new Set(
-        recipes.map((recipe) => recipe.menuItemId),
-      );
-
-      const menuWithoutRecipe = menuItems.find(
-        (item) => !menuIdsWithRecipes.has(item.id),
-      );
-
-      if (menuWithoutRecipe) {
-        throw new BadRequestException(
-          `Món "${menuWithoutRecipe.name}" chưa có công thức nguyên liệu`,
-        );
-      }
-
-      // Tính tổng nguyên liệu cần dùng.
-      // Dùng đơn vị milli-unit để hạn chế sai số số thực.
-      const requiredByInventory = new Map<string, number>();
-
-      for (const item of dto.items) {
-        for (const recipe of recipes) {
-          if (recipe.menuItemId !== item.menuItemId) {
-            continue;
-          }
-
-          const quantityPerUnit = Number(recipe.quantityPerUnit);
-
-          if (!Number.isFinite(quantityPerUnit) || quantityPerUnit <= 0) {
-            throw new BadRequestException('Công thức nguyên liệu không hợp lệ');
-          }
-
-          const requiredMilliUnits =
-            Math.round(quantityPerUnit * 1000) * item.quantity;
-
-          requiredByInventory.set(
-            recipe.inventoryId,
-            (requiredByInventory.get(recipe.inventoryId) ?? 0) +
-              requiredMilliUnits,
-          );
-        }
-      }
-
-      // Sắp xếp ID để hạn chế deadlock khi nhiều đơn
-      // cùng trừ nguyên liệu trong kho.
-      const inventoryIds = [...requiredByInventory.keys()].sort();
-
-      // Khóa các bản ghi kho trong transaction.
-      const inventories = inventoryIds.length
-        ? await manager.find(Inventory, {
-            where: {
-              id: In(inventoryIds),
-            },
-            order: {
-              id: 'ASC',
-            },
-            lock: {
-              mode: 'pessimistic_write',
-            },
-          })
-        : [];
-
-      if (inventories.length !== inventoryIds.length) {
-        throw new NotFoundException('Không tìm thấy nguyên liệu trong kho');
-      }
-
-      // Kiểm tra số lượng và trừ kho.
-      for (const inventory of inventories) {
-        const requiredMilliUnits = requiredByInventory.get(inventory.id)!;
-
-        const availableMilliUnits = Math.round(
-          Number(inventory.quantity) * 1000,
-        );
-
-        if (
-          !Number.isFinite(availableMilliUnits) ||
-          availableMilliUnits < requiredMilliUnits
-        ) {
-          throw new BadRequestException(
-            `Không đủ nguyên liệu "${inventory.name}". ` +
-              `Cần: ${requiredMilliUnits / 1000}${inventory.unit}, ` +
-              `hiện có: ${inventory.quantity}${inventory.unit}`,
-          );
-        }
-
-        inventory.quantity = (availableMilliUnits - requiredMilliUnits) / 1000;
-      }
-
-      await manager.save(inventories);
-
       // Tạo các món trong đơn hàng.
       const items = dto.items.map((item) => {
         const menuItem = menuById.get(item.menuItemId)!;
@@ -208,53 +182,97 @@ export class OrdersService {
 
       // Tính tổng tiền theo đơn vị đồng nhỏ nhất
       // (nhân 100) để tránh sai số khi cộng số thực.
-      const totalAmount =
+      const subtotalAmount =
         items.reduce(
           (sum, item) => sum + Math.round(item.unitPrice * 100) * item.quantity,
           0,
         ) / 100;
 
-      if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+      if (!Number.isFinite(subtotalAmount) || subtotalAmount < 0) {
         throw new BadRequestException('Tổng tiền đơn hàng không hợp lệ');
       }
 
+      const memberCustomer = dto.customerPhone
+        ? await this.customersService.getOrCreateForOrder(
+            manager,
+            dto.customerName || '',
+            dto.customerPhone,
+          )
+        : null;
+
+      const benefits = await this.promotionsService.calculateOrderBenefits(
+        manager,
+        items.map((item) => {
+          const menuItem = menuById.get(item.menuItemId)!;
+          return { category: menuItem.category, isCombo: menuItem.isCombo, unitPrice: item.unitPrice, quantity: item.quantity };
+        }),
+        subtotalAmount,
+        memberCustomer?.id,
+        dto.promotionCode,
+      );
+
       // Tạo đơn hàng.
       const order = manager.create(Order, {
-        code:
-          `ORD-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-` +
-          randomUUID(),
+        code: await this.generateOrderCode(manager, orderType),
 
-        tableNumber: dto.tableNumber.trim(),
+        tableNumber:
+          orderType === OrderType.TAKEAWAY
+            ? 'Mang về'
+            : dto.tableNumber!.trim(),
 
-        customerName: dto.customerName?.trim() || undefined,
+        orderType,
+
+        paymentStatus: dto.paymentMethod && !dto.deferPayment
+          ? PaymentStatus.PAID
+          : PaymentStatus.UNPAID,
+
+        paymentMethod: dto.paymentMethod ?? null,
+
+        customerName: memberCustomer?.name || dto.customerName?.trim() || undefined,
+
+        customerId: memberCustomer?.id || null,
 
         note: dto.note?.trim() || undefined,
 
         status: OrderStatus.PENDING,
 
-        totalAmount,
+        totalAmount: benefits.totalAmount,
+
+        subtotalAmount,
+
+        discountAmount: benefits.discountAmount,
+
+        promotionSummary: benefits.promotionSummary,
+
+        giftDescription: benefits.giftDescription,
+
+        voucherCode: dto.promotionCode?.trim().toUpperCase() || null,
 
         items,
       });
 
       const savedOrder = await manager.save(order);
 
-      // Ghi lịch sử trừ kho.
-      if (inventories.length > 0) {
-        const transactions = inventories.map((inventory) =>
-          manager.create(InventoryTransaction, {
-            inventory,
-            type: InventoryTxType.ORDER_DEDUCT,
-            quantity: requiredByInventory.get(inventory.id)! / 1000,
-            orderId: savedOrder.id,
-          }),
+      if (savedOrder.paymentStatus === PaymentStatus.PAID) {
+        await this.promotionsService.consumeVoucher(manager, savedOrder.voucherCode || '', savedOrder.customerId, savedOrder.id);
+        await this.customersService.awardPoints(
+          manager,
+          memberCustomer?.id,
+          subtotalAmount,
         );
-
-        await manager.save(transactions);
       }
 
-      // Nếu bất kỳ bước nào phía trên lỗi,
-      // transaction sẽ rollback cả đơn và tồn kho.
+      if (diningTable) {
+        diningTable.status = TableStatus.OCCUPIED;
+        diningTable.customerName = memberCustomer?.name || dto.customerName?.trim() || null;
+        diningTable.customerPhone = null;
+        diningTable.reservationAt = null;
+        diningTable.partySize = null;
+        diningTable.note = null;
+        await manager.save(diningTable);
+      }
+
+      // Nếu bất kỳ bước nào phía trên lỗi, transaction sẽ rollback cả đơn.
       return savedOrder;
     });
   }
@@ -308,6 +326,24 @@ export class OrdersService {
       queryBuilder.andWhere('order.status = :status', {
         status: query.status,
       });
+    } else {
+      queryBuilder.andWhere('order.status != :cancelledStatus', {
+        cancelledStatus: OrderStatus.CANCELLED,
+      });
+    }
+
+    if (query.excludeServed === 'true' && !query.status) {
+      queryBuilder.andWhere('order.status != :servedStatus', {
+        servedStatus: OrderStatus.SERVED,
+      });
+    }
+
+    // Hide new orders awaiting payment; preserve historical orders without payment data.
+    if (query.includeUnpaid !== 'true') {
+      queryBuilder.andWhere(
+        '(order.paymentStatus = :paidStatus OR order.paymentMethod IS NULL)',
+        { paidStatus: PaymentStatus.PAID },
+      );
     }
 
     // Tìm theo mã đơn, số bàn hoặc tên khách.
@@ -367,6 +403,127 @@ export class OrdersService {
     return order;
   }
 
+  async getPaymentQr(id: string) {
+    const order = await this.findOne(id);
+    if (order.paymentStatus === PaymentStatus.PAID) {
+      throw new BadRequestException('Đơn hàng này đã được thanh toán');
+    }
+
+    const configuredPath = process.env.PAYMENT_QR_IMAGE_PATH?.trim() || '/payment-qr.png';
+    const isLocalImage =
+      configuredPath.startsWith('/') &&
+      !configuredPath.startsWith('//') &&
+      !configuredPath.includes('..');
+    return {
+      configured: isLocalImage,
+      imageUrl: isLocalImage ? configuredPath : undefined,
+      accountName: process.env.PAYMENT_ACCOUNT_NAME?.trim() || undefined,
+      accountNumber: process.env.PAYMENT_ACCOUNT_NUMBER?.trim() || undefined,
+      amount: order.totalAmount,
+      addInfo: order.code,
+    };
+  }
+
+  async markPaid(id: string, paymentMethod: PaymentMethod): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Không thể thanh toán đơn đã hủy');
+      }
+      if (order.paymentStatus === PaymentStatus.PAID) return order;
+      if (order.paymentMethod !== paymentMethod) {
+        throw new BadRequestException('Phương thức thanh toán không khớp đơn hàng');
+      }
+
+      order.paymentStatus = PaymentStatus.PAID;
+      const savedOrder = await manager.save(order);
+      await this.promotionsService.consumeVoucher(manager, order.voucherCode || '', order.customerId, order.id);
+      await this.customersService.awardPoints(
+        manager,
+        order.customerId,
+        Number(order.subtotalAmount),
+      );
+      return savedOrder;
+    });
+  }
+
+  async updatePaymentMethod(id: string, paymentMethod: PaymentMethod): Promise<Order> {
+    if (!Object.values(PaymentMethod).includes(paymentMethod)) {
+      throw new BadRequestException('Phương thức thanh toán không hợp lệ');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Không thể đổi phương thức cho đơn đã hủy');
+      }
+      if (order.paymentStatus === PaymentStatus.PAID) {
+        throw new BadRequestException('Đơn hàng đã thanh toán, không thể đổi phương thức');
+      }
+
+      order.paymentMethod = paymentMethod;
+      return manager.save(order);
+    });
+  }
+
+  async updateCustomer(id: string, customerName: string, customerPhone: string): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Không thể cập nhật khách cho đơn đã hủy');
+      }
+      if (order.paymentStatus === PaymentStatus.PAID) {
+        throw new BadRequestException('Đơn hàng đã thanh toán, không thể cập nhật khách');
+      }
+
+      const customer = await this.customersService.getOrCreateForOrder(
+        manager,
+        customerName,
+        customerPhone,
+      );
+      order.customerName = customer.name;
+      order.customerId = customer.id;
+      return manager.save(order);
+    });
+  }
+
+  async updateItemPrepared(
+    orderId: string,
+    itemId: string,
+    isPrepared: boolean,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id: orderId },
+        relations: { items: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+      if (order.status !== OrderStatus.PREPARING) {
+        throw new BadRequestException('Chỉ cập nhật món khi đơn đang chế biến');
+      }
+
+      const item = order.items.find((orderItem) => orderItem.id === itemId);
+      if (!item) throw new NotFoundException('Món không thuộc đơn hàng này');
+
+      item.isPrepared = isPrepared;
+      await manager.save(OrderItem, item);
+      return { id: item.id, isPrepared: item.isPrepared };
+    });
+  }
+
   // =====================================================
   // 4. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG
   // =====================================================
@@ -377,8 +534,7 @@ export class OrdersService {
     }
 
     return this.dataSource.transaction(async (manager) => {
-      // Khóa đơn hàng để tránh hai yêu cầu cập nhật
-      // đồng thời gây sai lệch trạng thái hoặc hoàn kho.
+      // Khóa đơn hàng để tránh hai yêu cầu cập nhật trạng thái đồng thời.
       const order = await manager.findOne(Order, {
         where: {
           id,
@@ -398,9 +554,32 @@ export class OrdersService {
       // Kiểm tra quy tắc chuyển trạng thái.
       assertCanTransition(order.status, status);
 
-      // Nếu hủy đơn thì hoàn nguyên liệu.
-      if (status === OrderStatus.CANCELLED) {
-        await this.restoreInventory(manager, order.id);
+      if (
+        status === OrderStatus.READY &&
+        (!order.items.length || order.items.some((item) => !item.isPrepared))
+      ) {
+        throw new BadRequestException(
+          'Hãy đánh dấu hoàn thành tất cả món trước khi chuyển đơn sang sẵn sàng',
+        );
+      }
+
+      if (
+        order.orderType === OrderType.DINE_IN &&
+        (status === OrderStatus.SERVED || status === OrderStatus.CANCELLED)
+      ) {
+        const table = await manager.findOne(RestaurantTable, {
+          where: { tableNumber: order.tableNumber },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (table?.status === TableStatus.OCCUPIED) {
+          table.status = TableStatus.AVAILABLE;
+          table.customerName = null;
+          table.customerPhone = null;
+          table.reservationAt = null;
+          table.partySize = null;
+          table.note = null;
+          await manager.save(table);
+        }
       }
 
       order.status = status;
@@ -409,102 +588,4 @@ export class OrdersService {
     });
   }
 
-  // =====================================================
-  // 5. HOÀN TRẢ NGUYÊN LIỆU KHI HỦY ĐƠN
-  // =====================================================
-
-  private async restoreInventory(
-    manager: EntityManager,
-    orderId: string,
-  ): Promise<void> {
-    // Lấy các giao dịch trừ kho của đơn hàng.
-    const deductions = await manager.find(InventoryTransaction, {
-      where: {
-        orderId,
-        type: InventoryTxType.ORDER_DEDUCT,
-      },
-      relations: {
-        inventory: true,
-      },
-    });
-
-    if (deductions.length === 0) {
-      // Đơn hàng không có lịch sử trừ kho.
-      // Không có nguyên liệu để hoàn trả.
-      return;
-    }
-
-    // Tổng hợp số lượng cần hoàn theo từng nguyên liệu.
-    const restoreByInventory = new Map<string, number>();
-
-    for (const deduction of deductions) {
-      if (!deduction.inventory) {
-        throw new NotFoundException(
-          'Không tìm thấy nguyên liệu trong lịch sử giao dịch',
-        );
-      }
-
-      const inventoryId = deduction.inventory.id;
-
-      const quantityMilliUnits = Math.round(Number(deduction.quantity) * 1000);
-
-      if (!Number.isFinite(quantityMilliUnits) || quantityMilliUnits <= 0) {
-        throw new BadRequestException('Dữ liệu giao dịch trừ kho không hợp lệ');
-      }
-
-      restoreByInventory.set(
-        inventoryId,
-        (restoreByInventory.get(inventoryId) ?? 0) + quantityMilliUnits,
-      );
-    }
-
-    const inventoryIds = [...restoreByInventory.keys()].sort();
-
-    // Khóa các bản ghi nguyên liệu trước khi hoàn kho.
-    const inventories = await manager.find(Inventory, {
-      where: {
-        id: In(inventoryIds),
-      },
-      order: {
-        id: 'ASC',
-      },
-      lock: {
-        mode: 'pessimistic_write',
-      },
-    });
-
-    if (inventories.length !== inventoryIds.length) {
-      throw new NotFoundException('Không tìm thấy nguyên liệu để hoàn kho');
-    }
-
-    // Cộng lại số lượng nguyên liệu.
-    for (const inventory of inventories) {
-      const currentQuantity = Number(inventory.quantity);
-
-      if (!Number.isFinite(currentQuantity) || currentQuantity < 0) {
-        throw new BadRequestException(
-          `Tồn kho "${inventory.name}" không hợp lệ`,
-        );
-      }
-
-      const restoredQuantity = restoreByInventory.get(inventory.id)!;
-
-      inventory.quantity =
-        (Math.round(currentQuantity * 1000) + restoredQuantity) / 1000;
-    }
-
-    await manager.save(inventories);
-
-    // Ghi lịch sử hoàn kho.
-    const restoreTransactions = inventories.map((inventory) =>
-      manager.create(InventoryTransaction, {
-        inventory,
-        type: InventoryTxType.ORDER_RESTORE,
-        quantity: restoreByInventory.get(inventory.id)! / 1000,
-        orderId,
-      }),
-    );
-
-    await manager.save(restoreTransactions);
-  }
 }

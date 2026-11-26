@@ -538,12 +538,11 @@
     { key: 'orders', href: '/#orderSection', icon: 'bi-receipt', label: 'Đơn hàng', badge: true },
     { key: 'tables', href: '/tables.html', icon: 'bi-grid', label: 'Bàn ăn' },
     { key: 'menu', href: '/menu.html', icon: 'bi-cup-hot', label: 'Thực đơn' },
-    { key: 'inventory', href: '/inventory.html', icon: 'bi-box-seam', label: 'Kho hàng' },
-    { key: 'reservations', href: '/reservations.html', icon: 'bi-calendar-check', label: 'Đặt bàn' },
     { key: 'customers', href: '/customers.html', icon: 'bi-people', label: 'Khách hàng' },
     { key: 'staff', href: '/staff.html', icon: 'bi-person-badge', label: 'Nhân viên' },
     { section: 'QUẢN LÝ', spaced: true },
     { key: 'reports', href: '/reports.html', icon: 'bi-bar-chart-line', label: 'Báo cáo' },
+    { key: 'promotions', href: '/promotions.html', icon: 'bi-ticket-perforated', label: 'Khuyến mãi' },
     { key: 'settings', href: '/settings.html', icon: 'bi-gear', label: 'Cài đặt' },
   ];
 
@@ -574,13 +573,6 @@
         <nav class="sidebar-nav">${items}</nav>
 
         <div class="sidebar-bottom">
-          <div class="support-card">
-            <div class="support-icon"><i class="bi bi-headset"></i></div>
-            <h4>Cần hỗ trợ?</h4>
-            <p>Liên hệ với chúng tôi khi bạn cần giúp đỡ.</p>
-            <button type="button" class="support-button" id="supportButton">Liên hệ hỗ trợ</button>
-          </div>
-
           <div class="profile">
             <div class="profile-avatar">A</div>
             <div class="profile-info">
@@ -649,18 +641,22 @@
 
   async function loadPendingBadge() {
     try {
-      const result = await http.get('/orders', {
-        page: 1,
-        limit: 1,
-        status: 'PENDING',
-      });
+      const [pending, preparing] = await Promise.all([
+        http.get('/orders', { page: 1, limit: 1, status: 'PENDING' }),
+        http.get('/orders', { page: 1, limit: 1, status: 'PREPARING' }),
+      ]);
 
-      const total = Number(result?.meta?.total || 0);
+      const total = Number(pending?.meta?.total || 0) + Number(preparing?.meta?.total || 0);
       const badge = document.getElementById('sidebarOrderCount');
       const dot = document.getElementById('notificationDot');
 
-      if (badge) badge.textContent = total;
-      if (dot) dot.hidden = !total;
+      if (badge) {
+        badge.textContent = total;
+        badge.classList.toggle('has-unfinished-orders', total > 0);
+        badge.closest('.nav-item')?.classList.toggle('has-unfinished-orders', total > 0);
+        badge.setAttribute('aria-label', `${total} đơn chưa chế biến xong`);
+      }
+      if (dot) dot.hidden = !Number(pending?.meta?.total || 0);
     } catch {
       /* không có API đơn hàng thì bỏ qua */
     }
@@ -683,9 +679,6 @@
       placeholder: body.dataset.searchPlaceholder || 'Tìm kiếm...',
       showSearch: body.dataset.search !== 'off',
     });
-
-    const support = document.getElementById('supportButton');
-    if (support) support.addEventListener('click', openSupport);
 
     const bell = document.getElementById('notificationButton');
     if (bell) bell.addEventListener('click', () => (location.href = '/'));

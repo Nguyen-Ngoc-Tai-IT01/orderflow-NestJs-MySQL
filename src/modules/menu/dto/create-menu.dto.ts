@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -20,9 +21,8 @@ export class CreateMenuItemDto {
   @Min(0, { message: 'Giá tiền không được nhỏ hơn 0' })
   price!: number;
 
-  @IsString()
-  @IsNotEmpty({ message: 'Phân loại không được để trống' })
-  @MaxLength(50)
+  @IsIn(['Món ăn', 'Đồ uống'], { message: 'Loại món phải là Món ăn hoặc Đồ uống' })
+  @IsNotEmpty({ message: 'Loại món không được để trống' })
   category!: string;
 
   @IsOptional()
@@ -33,4 +33,8 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isAvailable?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isCombo?: boolean;
 }

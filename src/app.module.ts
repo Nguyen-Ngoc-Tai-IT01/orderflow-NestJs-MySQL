@@ -9,6 +9,8 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { TablesModule } from './modules/tables/tables.module';
 import { UsersModule } from './modules/users/users.module';
+import { CustomersModule } from './modules/customer.module';
+import { PromotionsModule } from './modules/promotions/promotions.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { UsersModule } from './modules/users/users.module';
         process.env.DB_SYNCHRONIZE !== 'false',
     }),
     UsersModule,
+    CustomersModule,
+    PromotionsModule,
     AuthModule,
     MenuModule,
     TablesModule,

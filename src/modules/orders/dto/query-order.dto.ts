@@ -31,6 +31,14 @@ export class QueryOrderDto {
   status?: OrderStatus;
 
   @IsOptional()
+  @IsIn(['true', 'false'])
+  includeUnpaid?: 'true' | 'false';
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  excludeServed?: 'true' | 'false';
+
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   search?: string;

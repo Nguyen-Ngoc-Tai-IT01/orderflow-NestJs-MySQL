@@ -13,12 +13,13 @@
 
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/orders-extra.css">
-    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/pages.css?v=table-grid-four-columns-20261126">
+    <link rel="stylesheet" href="/css/readable-fonts.css">
 </head>
 
 <body data-page="tables"
       data-title="Quản lý bàn ăn"
-      data-subtitle="Theo dõi trạng thái bàn và xử lý đặt chỗ."
+      data-subtitle="Chọn bàn để tạo đơn, theo dõi tình trạng phục vụ và đặt chỗ."
       data-search-placeholder="Tìm số bàn, tên khách, SĐT...">
 
 <div class="app-container">
@@ -67,7 +68,7 @@
                 <div class="section-header">
                     <div>
                         <h2>Danh sách bàn</h2>
-                        <p>Nhận khách, trả bàn, đặt chỗ và chỉnh sửa thông tin bàn.</p>
+                <p>Bàn đang phục vụ và bàn trống được phân biệt bằng màu thẻ.</p>
                     </div>
                     <div class="pg-actions-bar">
                         <button type="button" class="refresh-button" id="refreshButton">
@@ -85,6 +86,19 @@
                         <button type="button" class="tab-button" data-tab="RESERVED">Đã đặt <span id="countReserved">0</span></button>
                     </div>
                 </div>
+
+                <section class="takeaway-panel" aria-labelledby="takeawayTitle">
+                    <div class="takeaway-panel-header">
+                        <div>
+                            <h3 id="takeawayTitle"><i class="bi bi-bag"></i> Mang về</h3>
+                            <p>Các đơn mang về đã tạo sẽ hiển thị tại đây.</p>
+                        </div>
+                        <button type="button" class="of-btn of-btn-primary" id="createTakeawayOrder">
+                            <i class="bi bi-plus-lg"></i> Tạo đơn mang về
+                        </button>
+                    </div>
+                    <div class="pg-card-grid" id="takeawayGrid"></div>
+                </section>
 
                 <div id="pageLoading" class="loading-state" hidden>
                     <div class="loading-spinner"></div>
@@ -105,6 +119,6 @@
 <!-- Thứ tự quan trọng -->
 <script src="/js/common.js"></script>
 <script src="/js/pages-common.js"></script>
-<script src="/js/tables.js"></script>
+<script src="/js/tables.js?v=resume-order-id-fix-20261126"></script>
 </body>
 </html>

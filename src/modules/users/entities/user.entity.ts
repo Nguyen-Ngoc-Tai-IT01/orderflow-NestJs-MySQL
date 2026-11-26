@@ -24,7 +24,7 @@ export class User {
   @Column({ length: 100 })
   fullName!: string;
 
-  @Column({ type: 'enum', enum: Role, default: Role.WAITER })
+  @Column({ type: 'enum', enum: Role, default: Role.EMPLOYEE })
   role!: Role;
 
   @Column({ default: true })

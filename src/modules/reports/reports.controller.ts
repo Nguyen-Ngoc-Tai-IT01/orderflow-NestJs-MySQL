@@ -10,6 +10,11 @@ import { ReportsService } from './reports.service';
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @Get('dashboard')
+  getDashboard(@Query('date') date?: string) {
+    return this.reportsService.getDashboardSummary(date);
+  }
+
   @Get('revenue')
   getRevenue(@Query() query: RevenueQueryDto) {
     return this.reportsService.getRevenue(query);

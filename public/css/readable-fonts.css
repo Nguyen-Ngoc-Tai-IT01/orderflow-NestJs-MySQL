@@ -1,0 +1,54 @@
+/* Global minimum text size for comfortable reading throughout the app. */
+html { font-size: 16px; }
+body { font-size: 16px !important; }
+
+body :is(
+  p, a, button, label, input, select, textarea, small, td, th, li, code,
+  .tab-button, .pg-badge, .status-badge, .stat-card-header, .stat-card p,
+  .order-time, .order-type, .order-meta, .order-items-title, .order-item-row,
+  .order-item-more, .order-total-label, .pagination-info, .pg-muted,
+  .pg-table-footer, .pg-table-meta, .pg-customer, .pg-table-order,
+  .pg-order-running, .pg-takeaway-meta, .pg-takeaway-total,
+  .checkout-back, .checkout-context, .checkout-section-heading p,
+  .checkout-menu-info, .checkout-cart-row, .checkout-cart-empty,
+  .checkout-total, .payment-info p, .payment-method-card span,
+  .create-order-field, .create-order-hint, .create-order-error,
+  .create-order-empty, .create-order-loading, .pg-menu-category,
+  .pg-cell-main small, .customer-tier-progress small, .customer-tier-badge,
+  .login-subtitle, .login-hint, .form-error, .form-label, .form-footer
+) {
+  font-size: max(14px, 1em) !important;
+}
+
+body :is(
+  .tab-button span, .customer-info strong, .customer-info span,
+  .order-item-note, .pg-avatar, .pg-group-title, .pg-group-title span,
+  .pg-menu-body h3, .pg-cell-main strong, .pg-cell-main small,
+  .pg-customer strong, .pg-takeaway-top > strong, .pg-takeaway-total strong,
+  .checkout-menu-info strong, .checkout-menu-info span,
+  .pg-field span, .pg-field small, .pg-kv span, .pg-kv strong,
+  .create-order-columns h3, .create-order-context
+) {
+  font-size: max(14px, 1em) !important;
+}
+
+@media (max-width: 600px) {
+  html, body { font-size: 15px !important; }
+  body :is(
+    p, a, button, label, input, select, textarea, small, td, th, li, code,
+    .tab-button, .pg-badge, .status-badge, .stat-card-header, .stat-card p,
+    .order-time, .order-type, .order-meta, .order-items-title, .order-item-row,
+    .order-item-more, .order-total-label, .pagination-info, .pg-muted,
+    .pg-table-footer, .pg-table-meta, .pg-customer, .pg-table-order,
+    .pg-order-running, .pg-takeaway-meta, .pg-takeaway-total,
+    .checkout-back, .checkout-context, .checkout-section-heading p,
+    .checkout-menu-info, .checkout-cart-row, .checkout-cart-empty,
+    .checkout-total, .payment-info p, .payment-method-card span,
+    .create-order-field, .create-order-hint, .create-order-error,
+    .create-order-empty, .create-order-loading, .pg-menu-category,
+    .pg-cell-main small, .customer-tier-progress small, .customer-tier-badge,
+    .login-subtitle, .login-hint, .form-error, .form-label, .form-footer
+  ) {
+    font-size: max(14px, 1em) !important;
+  }
+}

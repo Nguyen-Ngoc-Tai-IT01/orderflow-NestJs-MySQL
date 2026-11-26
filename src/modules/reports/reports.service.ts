@@ -21,6 +21,17 @@ interface TopItemRow {
   revenue: string | number;
 }
 
+interface CountRow {
+  status: OrderStatus;
+  total: string | number;
+}
+
+interface HourRevenueRow {
+  hour: string | number;
+  revenue: string | number;
+  orderCount: string | number;
+}
+
 @Injectable()
 export class ReportsService {
   constructor(
@@ -29,6 +40,94 @@ export class ReportsService {
     @InjectRepository(OrderItem)
     private readonly orderItemRepository: Repository<OrderItem>,
   ) {}
+
+  async getDashboardSummary(dateValue?: string) {
+    const now = new Date();
+    const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const date = dateValue || localToday;
+    const dateStart = new Date(`${date}T00:00:00.000Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      Number.isNaN(dateStart.getTime()) ||
+      dateStart.toISOString().slice(0, 10) !== date
+    ) {
+      throw new BadRequestException('Ngày tổng quan không hợp lệ');
+    }
+    const dateEnd = new Date(dateStart);
+    dateEnd.setUTCDate(dateEnd.getUTCDate() + 1);
+    const from = `${date} 00:00:00`;
+    const to = `${dateEnd.toISOString().slice(0, 10)} 00:00:00`;
+
+    const [statusRows, revenueRows, topItems, recentOrders] = await Promise.all([
+      this.orderRepository
+        .createQueryBuilder('order')
+        .select('order.status', 'status')
+        .addSelect('COUNT(order.id)', 'total')
+        .where('order.createdAt >= :from AND order.createdAt < :to', { from, to })
+        .groupBy('order.status')
+        .getRawMany<CountRow>(),
+      this.orderRepository
+        .createQueryBuilder('order')
+        .select('HOUR(order.createdAt)', 'hour')
+        .addSelect('SUM(order.totalAmount)', 'revenue')
+        .addSelect('COUNT(order.id)', 'orderCount')
+        .where('order.createdAt >= :from AND order.createdAt < :to', { from, to })
+        .andWhere('order.status = :served', { served: OrderStatus.SERVED })
+        .groupBy('HOUR(order.createdAt)')
+        .getRawMany<HourRevenueRow>(),
+      this.getTopItems({ from: date, to: date, limit: 5 } as TopItemsQueryDto),
+      this.orderRepository
+        .createQueryBuilder('order')
+        .leftJoinAndSelect('order.items', 'item')
+        .where('order.createdAt >= :from AND order.createdAt < :to', { from, to })
+        .orderBy('order.createdAt', 'DESC')
+        .take(5)
+        .getMany(),
+    ]);
+
+    const statuses = Object.values(OrderStatus).reduce<Record<string, number>>(
+      (result, status) => ({ ...result, [status]: 0 }),
+      {},
+    );
+    statusRows.forEach((row) => { statuses[row.status] = Number(row.total) || 0; });
+    const hourlyRevenue = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      revenue: 0,
+      orderCount: 0,
+    }));
+    revenueRows.forEach((row) => {
+      const hour = Number(row.hour);
+      if (hourlyRevenue[hour]) {
+        hourlyRevenue[hour] = {
+          hour,
+          revenue: Number(row.revenue) || 0,
+          orderCount: Number(row.orderCount) || 0,
+        };
+      }
+    });
+
+    const servedOrders = statuses[OrderStatus.SERVED] || 0;
+    const revenue = revenueRows.reduce((total, row) => total + (Number(row.revenue) || 0), 0);
+    const nonCancelledOrders = Object.values(statuses).reduce(
+      (total, count) => total + count,
+      0,
+    ) - (statuses[OrderStatus.CANCELLED] || 0);
+
+    return {
+      date,
+      revenue,
+      servedOrders,
+      totalOrders: nonCancelledOrders,
+      activeOrders:
+        (statuses[OrderStatus.PENDING] || 0) +
+        (statuses[OrderStatus.PREPARING] || 0) +
+        (statuses[OrderStatus.READY] || 0),
+      statuses,
+      hourlyRevenue,
+      topItems,
+      recentOrders,
+    };
+  }
 
   async getRevenue(query: RevenueQueryDto) {
     this.validateRange(query);

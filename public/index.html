@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OrderFlow | Bảng điều khiển đơn hàng</title>
+    <title>OrderFlow | Tổng quan nhà hàng</title>
 
     <!-- Font Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,9 @@
 
     <!-- CSS -->
     <link rel="stylesheet" href="/css/dashboard.css" />
-    <link rel="stylesheet" href="/css/orders-extra.css" />
+    <link rel="stylesheet" href="/css/orders-extra.css?v=clickable-order-item-row-20261126" />
+    <link rel="stylesheet" href="/css/overview.css?v=dashboard-overview-20261126" />
+    <link rel="stylesheet" href="/css/readable-fonts.css" />
   </head>
 
   <body>
@@ -57,6 +59,7 @@
           <a href="/#orderSection" class="nav-item">
             <i class="bi bi-receipt"></i>
             <span>Đơn hàng</span>
+            <span class="nav-badge" id="sidebarOrderCount">0</span>
           </a>
 
           <!-- Các trang HTML riêng -->
@@ -70,16 +73,6 @@
             <span>Thực đơn</span>
           </a>
 
-          <a href="/inventory.html" class="nav-item">
-            <i class="bi bi-box-seam"></i>
-            <span>Kho hàng</span>
-          </a>
-
-          <a href="/reservations.html" class="nav-item">
-            <i class="bi bi-calendar-check"></i>
-            <span>Đặt bàn</span>
-          </a>
-
           <a href="/customers.html" class="nav-item">
             <i class="bi bi-people"></i>
             <span>Khách hàng</span>
@@ -90,9 +83,16 @@
             <span>Nhân viên</span>
           </a>
 
+          <p class="nav-heading nav-heading-spaced">QUẢN LÝ</p>
+
           <a href="/reports.html" class="nav-item">
             <i class="bi bi-bar-chart-line"></i>
             <span>Báo cáo</span>
+          </a>
+
+          <a href="/promotions.html" class="nav-item">
+            <i class="bi bi-ticket-perforated"></i>
+            <span>Khuyến mãi</span>
           </a>
 
           <a href="/settings.html" class="nav-item">
@@ -102,17 +102,6 @@
         </nav>
 
         <div class="sidebar-bottom">
-          <div class="support-card">
-            <div class="support-icon">
-              <i class="bi bi-headset"></i>
-            </div>
-            <h4>Cần hỗ trợ?</h4>
-            <p>Liên hệ với chúng tôi khi bạn cần giúp đỡ.</p>
-            <button type="button" class="support-button" id="supportButton">
-              Liên hệ hỗ trợ
-            </button>
-          </div>
-
           <div class="profile">
             <div class="profile-avatar">A</div>
             <div class="profile-info">
@@ -163,8 +152,61 @@
 
         <!-- ================= DASHBOARD & CÁC SECTION QUẢN LÝ ================= -->
         <div class="dashboard-content">
+          <section class="overview-section content-section-view" id="overviewSection">
+            <div class="overview-page-heading">
+              <div>
+                <h2>Tổng quan hôm nay</h2>
+                <p>Nắm nhanh doanh thu, đơn hàng và tình hình phục vụ.</p>
+              </div>
+              <div class="overview-heading-actions">
+                <span id="overviewDateLabel"></span>
+                <button type="button" class="refresh-button" id="refreshOverview"><i class="bi bi-arrow-clockwise"></i> Làm mới</button>
+              </div>
+            </div>
+            <div class="overview-error" id="overviewError" hidden></div>
+            <div class="overview-metrics">
+              <article class="overview-metric revenue">
+                <span>Doanh thu hôm nay</span><i class="bi bi-cash-stack"></i>
+                <strong id="overviewRevenue">—</strong><small>Từ đơn đã phục vụ</small>
+              </article>
+              <article class="overview-metric orders">
+                <span>Đơn hôm nay</span><i class="bi bi-receipt"></i>
+                <strong id="overviewTotalOrders">—</strong><small>Không tính đơn đã hủy</small>
+              </article>
+              <article class="overview-metric active">
+                <span>Đơn cần theo dõi</span><i class="bi bi-hourglass-split"></i>
+                <strong id="overviewActiveOrders">—</strong><small>Chờ xác nhận, chế biến hoặc sẵn sàng</small>
+              </article>
+              <article class="overview-metric tables">
+                <span>Bàn đang phục vụ</span><i class="bi bi-grid"></i>
+                <strong id="overviewTableUsage">—</strong><small id="overviewTableCaption">Tình trạng bàn hiện tại</small>
+              </article>
+            </div>
+            <div class="overview-panels overview-panels-top">
+              <section class="overview-panel overview-chart-panel">
+                <div class="overview-panel-heading"><div><h3>Doanh thu theo giờ</h3><p>Chỉ tính đơn đã phục vụ</p></div><strong id="overviewServedOrders">0 đơn</strong></div>
+                <div class="overview-chart" id="overviewRevenueChart" aria-label="Biểu đồ doanh thu theo giờ"></div>
+                <div class="overview-chart-legend"><span>00 giờ</span><span>06 giờ</span><span>12 giờ</span><span>18 giờ</span><span>23 giờ</span></div>
+              </section>
+              <section class="overview-panel">
+                <div class="overview-panel-heading"><div><h3>Tình trạng đơn hàng</h3><p>Các đơn được tạo trong ngày</p></div><a href="/#orderSection">Quản lý đơn <i class="bi bi-arrow-up-right"></i></a></div>
+                <div class="overview-status-list" id="overviewStatusList"></div>
+              </section>
+            </div>
+            <div class="overview-panels overview-panels-bottom">
+              <section class="overview-panel">
+                <div class="overview-panel-heading"><div><h3>Món bán chạy</h3><p>Top món đã phục vụ hôm nay</p></div><a href="/menu.html">Thực đơn <i class="bi bi-arrow-up-right"></i></a></div>
+                <div class="overview-top-items" id="overviewTopItems"></div>
+              </section>
+              <section class="overview-panel">
+                <div class="overview-panel-heading"><div><h3>Đơn mới nhất</h3><p>Năm đơn gần đây trong ngày</p></div><a href="/#orderSection">Xem tất cả <i class="bi bi-arrow-up-right"></i></a></div>
+                <div class="overview-recent-orders" id="overviewRecentOrders"></div>
+              </section>
+            </div>
+          </section>
+
           <!-- Thống kê chung -->
-          <section class="statistics-grid" id="statsGrid">
+          <section class="statistics-grid" id="statsGrid" style="display: none">
             <article class="stat-card">
               <div class="stat-card-header">
                 <span>Tổng đơn hàng</span>
@@ -214,16 +256,19 @@
           <section
             class="orders-section content-section-view"
             id="orderSection"
+            style="display: none"
           >
             <div class="section-header">
               <div>
                 <h2>Quản lý đơn hàng</h2>
                 <p>Xem và xử lý tất cả đơn hàng của nhà hàng.</p>
               </div>
-              <button type="button" class="refresh-button" id="refreshOrders">
-                <i class="bi bi-arrow-clockwise"></i>
-                Làm mới
-              </button>
+              <div class="section-actions">
+                <button type="button" class="refresh-button" id="refreshOrders">
+                  <i class="bi bi-arrow-clockwise"></i>
+                  Làm mới
+                </button>
+              </div>
             </div>
 
             <!-- Bộ lọc -->
@@ -251,13 +296,6 @@
                 </button>
                 <button type="button" class="tab-button" data-status="SERVED">
                   Đã phục vụ <span id="countServed">0</span>
-                </button>
-                <button
-                  type="button"
-                  class="tab-button"
-                  data-status="CANCELLED"
-                >
-                  Đã hủy <span id="countCancelled">0</span>
                 </button>
               </div>
 
@@ -425,63 +463,6 @@
             </div>
           </section>
 
-          <!-- ================= 4. QUẢN LÝ KHO HÀNG (INVENTORY SECTION) ================= -->
-          <section
-            class="orders-section content-section-view"
-            id="inventorySection"
-            style="display: none"
-          >
-            <div class="section-header">
-              <div>
-                <h2>Quản lý Kho nguyên liệu</h2>
-                <p>Theo dõi số lượng tồn kho nguyên liệu trong nhà hàng.</p>
-              </div>
-              <button
-                type="button"
-                class="refresh-button"
-                onclick="openInventoryModal()"
-              >
-                <i class="fa-solid fa-plus"></i> Thêm nguyên liệu
-              </button>
-            </div>
-            <div
-              class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden"
-              style="
-                background: #fff;
-                border-radius: 12px;
-                padding: 20px;
-                margin-top: 20px;
-              "
-            >
-              <table style="width: 100%; border-collapse: collapse">
-                <thead>
-                  <tr
-                    style="
-                      background: #f9fafb;
-                      text-align: left;
-                      border-bottom: 1px solid #e5e7eb;
-                    "
-                  >
-                    <th style="padding: 12px">Tên nguyên liệu</th>
-                    <th style="padding: 12px">Số lượng tồn</th>
-                    <th style="padding: 12px">Đơn vị tính</th>
-                    <th style="padding: 12px; text-align: right">Hành động</th>
-                  </tr>
-                </thead>
-                <tbody id="inventoryTableBody">
-                  <tr>
-                    <td
-                      colspan="4"
-                      style="padding: 24px; text-align: center; color: #6b7280"
-                    >
-                      Đang tải kho hàng...
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           <!-- ================= 5. QUẢN LÝ NHÂN VIÊN (STAFF SECTION) ================= -->
           <section
             class="orders-section content-section-view"
@@ -591,6 +572,6 @@
 
     <!-- Thứ tự quan trọng: common.js trước dashboard.js -->
     <script src="/js/common.js"></script>
-    <script src="/js/dashboard.js"></script>
+    <script src="/js/dashboard.js?v=clickable-order-item-row-20261126"></script>
   </body>
 </html>

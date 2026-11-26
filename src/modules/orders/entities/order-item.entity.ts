@@ -41,6 +41,9 @@ export class OrderItem {
   @Column({ type: 'int' })
   quantity: number;
 
+  @Column({ name: 'is_prepared', default: false })
+  isPrepared: boolean;
+
   @Column({ nullable: true })
   note?: string;
 

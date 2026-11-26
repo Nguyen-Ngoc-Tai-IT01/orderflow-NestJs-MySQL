@@ -13,7 +13,8 @@
 
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/orders-extra.css">
-    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/pages.css?v=menu-button-label-size-20261126">
+    <link rel="stylesheet" href="/css/readable-fonts.css">
 </head>
 
 <body data-page="menu"
@@ -55,7 +56,7 @@
                 </article>
                 <article class="stat-card">
                     <div class="stat-card-header">
-                        <span>Phân loại</span>
+                        <span>Loại món</span>
                         <div class="stat-icon blue"><i class="bi bi-tags"></i></div>
                     </div>
                     <h2 id="statCategories">0</h2>
@@ -66,7 +67,7 @@
             <section class="orders-section">
                 <div class="section-header">
                     <div>
-                        <h2>Danh sách món ăn</h2>
+                        <h2>Danh sách thực đơn</h2>
                         <p>Món bị "Ngừng bán" vẫn được giữ lại để không mất lịch sử đơn hàng.</p>
                     </div>
                     <div class="pg-actions-bar">
@@ -77,15 +78,10 @@
                     </div>
                 </div>
 
-                <div class="pg-filters">
-                    <select class="pg-select" id="categoryFilter" aria-label="Lọc theo phân loại">
-                        <option value="">Tất cả phân loại</option>
-                    </select>
-                    <select class="pg-select" id="availabilityFilter" aria-label="Lọc theo trạng thái">
-                        <option value="">Tất cả trạng thái</option>
-                        <option value="on">Đang bán</option>
-                        <option value="off">Ngừng bán</option>
-                    </select>
+                <div class="pg-filters menu-category-tabs" id="menuCategoryTabs" role="group" aria-label="Lọc thực đơn theo danh mục">
+                    <button type="button" class="menu-category-tab" data-menu-category="Món ăn" aria-pressed="false">Món ăn</button>
+                    <button type="button" class="menu-category-tab" data-menu-category="Đồ uống" aria-pressed="false">Đồ uống</button>
+                    <button type="button" class="menu-category-tab" data-menu-category="Combo" aria-pressed="false">Combo</button>
                 </div>
 
                 <div id="pageLoading" class="loading-state" hidden>
@@ -107,6 +103,6 @@
 <!-- Thứ tự quan trọng -->
 <script src="/js/common.js"></script>
 <script src="/js/pages-common.js"></script>
-<script src="/js/menu.js"></script>
+<script src="/js/menu.js?v=menu-button-label-size-20261126"></script>
 </body>
 </html>

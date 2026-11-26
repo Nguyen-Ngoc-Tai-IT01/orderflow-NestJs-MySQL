@@ -1,0 +1,2 @@
+ALTER TABLE order_items
+  ADD COLUMN is_prepared TINYINT(1) NOT NULL DEFAULT 0;

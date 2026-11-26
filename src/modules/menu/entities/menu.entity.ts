@@ -24,7 +24,7 @@ export class MenuItem {
   })
   price!: number;
 
-  @Column({ length: 50, default: 'Main' })
+  @Column({ length: 50, default: 'Món ăn' })
   @Index()
   category!: string;
 
@@ -34,6 +34,9 @@ export class MenuItem {
   @Column({ name: 'is_available', default: true })
   @Index()
   isAvailable!: boolean;
+
+  @Column({ name: 'is_combo', default: false })
+  isCombo!: boolean;
 
   @CreateDateColumn()
   createdAt!: Date;

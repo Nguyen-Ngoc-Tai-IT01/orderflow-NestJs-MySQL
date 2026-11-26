@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrderFlow | Tạo đơn hàng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="/css/orders-extra.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/checkout.css?v=customer-choice-tabs-20261126">
+  <link rel="stylesheet" href="/css/readable-fonts.css">
+</head>
+<body data-page="orders" data-title="Tạo đơn hàng" data-subtitle="Chọn món và xác nhận thanh toán.">
+  <div class="app-container">
+    <main class="main-content">
+      <div id="shellHeader"></div>
+      <div class="dashboard-content checkout-content">
+        <a class="checkout-back" href="/tables.html"><i class="bi bi-arrow-left"></i> Quay lại Bàn ăn</a>
+        <div class="checkout-context" id="orderContext"></div>
+
+        <section id="menuStep" class="orders-section checkout-section">
+          <div class="checkout-main-grid">
+            <div>
+              <div class="checkout-section-heading">
+                <div>
+                  <h2>Chọn món</h2>
+                  <p>Chọn món ăn, đồ uống hoặc combo để thêm vào đơn.</p>
+                </div>
+              </div>
+              <div class="checkout-category-tabs" id="categoryTabs" role="tablist" aria-label="Loại thực đơn">
+                <button type="button" class="active" data-category="FOOD"><i class="bi bi-egg-fried"></i> Món ăn</button>
+                <button type="button" data-category="DRINK"><i class="bi bi-cup-hot"></i> Đồ uống</button>
+                <button type="button" data-category="COMBO"><i class="bi bi-box2-heart"></i> Combo</button>
+              </div>
+              <div id="menuLoading" class="loading-state"><div class="loading-spinner"></div><p>Đang tải thực đơn...</p></div>
+              <div class="checkout-menu-grid" id="menuGrid"></div>
+            </div>
+
+            <aside class="checkout-cart">
+              <h2>Đơn hàng</h2>
+              <div id="cartItems" class="checkout-cart-items"></div>
+              <div class="checkout-total"><span>Tổng cộng</span><strong id="orderTotal">0 ₫</strong></div>
+              <button type="button" class="of-btn of-btn-primary checkout-next" id="continuePayment" disabled>
+                Tiếp tục thanh toán <i class="bi bi-arrow-right"></i>
+              </button>
+            </aside>
+          </div>
+        </section>
+
+        <section id="paymentStep" class="orders-section checkout-section" hidden>
+          <div class="checkout-section-heading">
+            <div><h2>Thanh toán</h2><p id="paymentDescription">Chọn hình thức thanh toán cho đơn hàng.</p></div>
+            <strong class="checkout-payment-total" id="paymentTotal"></strong>
+          </div>
+
+          <div class="checkout-payment-layout">
+            <div class="checkout-payment-controls">
+              <section class="checkout-member-card" id="checkoutMemberCard" aria-labelledby="checkoutMemberTitle">
+                <div>
+                  <h3 id="checkoutMemberTitle"><i class="bi bi-person-heart"></i> Khách hàng & tích điểm (không bắt buộc)</h3>
+                  <p>Chọn thành viên nếu muốn tích điểm; có thể bỏ qua và thanh toán như khách lẻ.</p>
+                </div>
+                <div class="checkout-customer-modes" id="customerModeChoices" role="group" aria-label="Loại khách hàng">
+                  <button type="button" class="is-active" data-customer-mode="MEMBER"><i class="bi bi-person-check"></i> Khách hàng thành viên</button>
+                  <button type="button" data-customer-mode="NEW"><i class="bi bi-person-plus"></i> Khách hàng mới</button>
+                </div>
+                <div id="memberSearchPanel" class="checkout-member-fields">
+                  <label class="create-order-field" id="customerPhoneField">Tìm thành viên bằng số điện thoại
+                    <input type="tel" maxlength="24" id="customerPhone" placeholder="Nhập ít nhất 3 số để tìm thành viên" autocomplete="tel">
+                  </label>
+                  <div id="customerMemberPreview" class="checkout-member-preview" hidden aria-live="polite"></div>
+                  <section id="checkoutRewardsPanel" class="checkout-rewards-panel" hidden aria-live="polite">
+                    <div class="checkout-rewards-heading">
+                      <strong><i class="bi bi-stars"></i> Ưu đãi đổi điểm</strong>
+                      <span id="checkoutRewardsBalance"></span>
+                    </div>
+                    <div id="checkoutRewardsContent" class="checkout-rewards-content"></div>
+                  </section>
+                </div>
+                <div id="newCustomerPanel" class="checkout-new-customer" hidden>
+                  <p>Đăng ký hồ sơ thành viên để lưu thông tin và tích điểm cho đơn hàng.</p>
+                  <button type="button" id="registerMemberButton" class="of-btn of-btn-primary"><i class="bi bi-person-plus"></i> Đăng ký thành viên</button>
+                </div>
+                <input type="hidden" id="customerName">
+              </section>
+
+              <div id="paymentMethodChoices" class="payment-method-grid">
+                <label class="payment-method-card">
+                  <input type="radio" name="paymentMethod" value="CASH">
+                  <i class="bi bi-cash-coin"></i><strong>Tiền mặt</strong>
+                  <span>Nhân viên nhận tiền và xác nhận đã thu.</span>
+                </label>
+                <label class="payment-method-card">
+                  <input type="radio" name="paymentMethod" value="TRANSFER">
+                  <i class="bi bi-qr-code"></i><strong>Chuyển khoản</strong>
+                  <span>Quét QR, sau đó nhân viên xác nhận đã nhận tiền.</span>
+                </label>
+              </div>
+              <div class="checkout-payment-buttons">
+                <button type="button" class="of-btn of-btn-primary" id="createPaymentOrder" disabled>
+                  Tạo đơn và tiếp tục thanh toán
+                </button>
+                <button type="button" class="of-btn of-btn-ghost" id="backToMenu">Quay lại chọn món</button>
+              </div>
+            </div>
+
+            <div id="paymentPending" class="payment-pending" hidden>
+              <div class="payment-info" id="paymentInfo"></div>
+              <div class="payment-actions">
+                <button type="button" class="of-btn of-btn-ghost" id="cancelUnpaidOrder">Hủy đơn chưa thanh toán</button>
+                <button type="button" class="of-btn of-btn-primary" id="confirmPayment" disabled></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer class="footer"><span>© 2026 OrderFlow.</span><span>Hệ thống quản lý nhà hàng</span></footer>
+    </main>
+  </div>
+  <script src="/js/common.js"></script>
+  <script src="/js/pages-common.js"></script>
+  <script src="/js/order-checkout.js?v=customer-choice-tabs-20261126"></script>
+</body>
+</html>

@@ -16,7 +16,6 @@
   const CHECKS = [
     { name: 'Đơn hàng', url: '/orders', query: { page: 1, limit: 1 } },
     { name: 'Thực đơn', url: '/menu' },
-    { name: 'Kho hàng', url: '/inventory' },
     { name: 'Bàn ăn & đặt bàn', url: '/tables' },
     { name: 'Nhân viên', url: '/users' },
     { name: 'Báo cáo: doanh thu', url: '/reports/revenue' },

@@ -229,6 +229,17 @@ i {
     font-weight: 700;
 }
 
+.nav-badge.has-unfinished-orders {
+    background: #b42318;
+    color: #ffffff;
+}
+
+.nav-item.has-unfinished-orders,
+.nav-item.active.has-unfinished-orders {
+    color: #b42318;
+    background: #fee2e2;
+}
+
 /* Sidebar bottom */
 
 .sidebar-bottom {

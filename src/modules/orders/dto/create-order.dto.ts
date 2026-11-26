@@ -2,8 +2,10 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
   IsInt,
-  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -11,6 +13,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { OrderType } from '../../../common/enums/order.enum';
+import { PaymentMethod } from '../entities/order.entity';
 
 export class CreateOrderItemDto {
   @IsUUID('4')
@@ -27,15 +31,37 @@ export class CreateOrderItemDto {
 }
 
 export class CreateOrderDto {
+  @IsOptional()
+  @IsIn([OrderType.DINE_IN, OrderType.TAKEAWAY])
+  orderType?: OrderType;
+
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(50)
-  tableNumber!: string;
+  tableNumber?: string;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
+
+  @IsOptional()
+  @IsBoolean()
+  deferPayment?: boolean;
 
   @IsOptional()
   @IsString()
   @MaxLength(255)
   customerName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  customerPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  promotionCode?: string;
 
   @IsOptional()
   @IsString()

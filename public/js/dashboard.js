@@ -28,7 +28,6 @@
     ORDER_STATUS.PREPARING,
     ORDER_STATUS.READY,
     ORDER_STATUS.SERVED,
-    ORDER_STATUS.CANCELLED,
   ];
 
   const STATUS_ACTIONS = {
@@ -159,7 +158,7 @@
     total: 0,
     totalPages: 1,
     error: '',
-    counts: { ALL: 0 },
+    counts: { ALL: 0, ACTIVE: 0 },
     loadSeq: 0,
     busyIds: new Set(),
     searchTimer: null,
@@ -179,10 +178,11 @@
 
   function shortCode(order) {
     const code = String(order.code || '');
-    const match = code.match(/^(ORD-\d{8})-([0-9a-f-]{36})$/i);
+    const match = code.match(/^(?:(mv|tb)-)?ORD-\d{8}-([0-9a-f]{8}|[0-9a-f-]{36})$/i);
 
     if (match) {
-      return `${match[1]}-${match[2].slice(0, 6).toUpperCase()}`;
+      const prefix = match[1] ? `${match[1].toLowerCase()}-` : '';
+      return `${prefix}${match[2].replace(/-/g, '').slice(0, 4).toUpperCase()}`;
     }
 
     if (code) return code;
@@ -228,6 +228,12 @@
      ===================================================== */
 
   const PAGE_INFO = {
+    overviewSection: {
+      title: 'Tổng quan nhà hàng',
+      desc: 'Tình hình hoạt động và doanh thu trong ngày.',
+      showStats: false
+    },
+
     orderSection: {
       title: 'Bảng điều khiển đơn hàng',
       desc: 'Theo dõi và quản lý đơn hàng nhà hàng.',
@@ -243,12 +249,6 @@
     menuSection: {
       title: 'Quản lý Thực đơn',
       desc: 'Quản lý danh sách món ăn, giá cả và danh mục.',
-      showStats: false
-    },
-
-    inventorySection: {
-      title: 'Quản lý Kho hàng',
-      desc: 'Theo dõi số lượng tồn kho nguyên liệu.',
       showStats: false
     },
 
@@ -283,12 +283,123 @@
     }
   };
 
+  const OVERVIEW_STATUS_ROWS = [
+    { key: ORDER_STATUS.PENDING, label: 'Chờ xác nhận', className: 'pending' },
+    { key: ORDER_STATUS.PREPARING, label: 'Đang chế biến', className: 'preparing' },
+    { key: ORDER_STATUS.READY, label: 'Sẵn sàng', className: 'ready' },
+    { key: ORDER_STATUS.SERVED, label: 'Đã phục vụ', className: 'served' },
+    { key: ORDER_STATUS.CANCELLED, label: 'Đã hủy', className: 'cancelled' },
+  ];
+
+  function localDateValue(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function renderOverview(summary) {
+    const statuses = summary.statuses || {};
+    const totalStatusCount = Object.values(statuses).reduce((sum, count) => sum + (Number(count) || 0), 0);
+    const tableSummary = summary.tables || {};
+    setText('overviewRevenue', fmt.currency(summary.revenue));
+    setText('overviewTotalOrders', Number(summary.totalOrders || 0).toLocaleString('vi-VN'));
+    setText('overviewActiveOrders', Number(summary.activeOrders || 0).toLocaleString('vi-VN'));
+    setText('overviewTableUsage', `${Number(tableSummary.occupied || 0)} / ${Number(tableSummary.total || 0)}`);
+    setText('overviewTableCaption', `${Number(tableSummary.available || 0)} bàn trống · ${Number(tableSummary.reserved || 0)} bàn đã đặt`);
+    setText('overviewServedOrders', `${Number(summary.servedOrders || 0).toLocaleString('vi-VN')} đơn`);
+
+    const statusList = $('overviewStatusList');
+    if (statusList) {
+      statusList.innerHTML = OVERVIEW_STATUS_ROWS.map(({ key, label, className }) => {
+        const count = Number(statuses[key]) || 0;
+        const width = totalStatusCount ? Math.round((count / totalStatusCount) * 100) : 0;
+        return `<div class="overview-status-row ${className}">
+          <span class="overview-status-label"><i class="overview-status-dot"></i>${label}</span>
+          <span class="overview-status-track"><span style="width:${width}%"></span></span>
+          <strong class="overview-status-count">${count}</strong>
+        </div>`;
+      }).join('');
+    }
+
+    const chart = $('overviewRevenueChart');
+    if (chart) {
+      const hourly = Array.isArray(summary.hourlyRevenue) ? summary.hourlyRevenue : [];
+      const maxRevenue = Math.max(0, ...hourly.map((item) => Number(item.revenue) || 0));
+      if (!maxRevenue) {
+        chart.innerHTML = '<div class="overview-chart-empty">Chưa có doanh thu từ đơn đã phục vụ hôm nay.</div>';
+      } else {
+        chart.innerHTML = hourly.map((item) => {
+          const value = Number(item.revenue) || 0;
+          const height = Math.max(3, Math.round((value / maxRevenue) * 100));
+          const hour = Number(item.hour) || 0;
+          const label = hour % 3 === 0 ? String(hour).padStart(2, '0') : '';
+          return `<div class="overview-chart-bar-wrap ${value ? 'has-sales' : ''}" title="${String(hour).padStart(2, '0')}:00 · ${fmt.currency(value)} · ${Number(item.orderCount) || 0} đơn">
+            <span class="overview-chart-bar" style="height:${height}%"></span><small class="overview-chart-hour">${label}</small>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    const topItems = $('overviewTopItems');
+    const items = Array.isArray(summary.topItems) ? summary.topItems : [];
+    if (topItems) {
+      topItems.innerHTML = items.length ? items.map((item, index) => `
+        <div class="overview-top-item">
+          <div class="overview-top-item-main"><span class="overview-top-rank">${index + 1}</span><span><strong>${fmt.escapeHTML(item.name || 'Món ăn')}</strong><small>Đã bán ${Number(item.quantity) || 0} phần</small></span></div>
+          <strong class="overview-top-sales">${fmt.escapeHTML(fmt.currency(item.revenue))}</strong>
+        </div>`).join('') : '<div class="overview-empty"><i class="bi bi-emoji-smile"></i>Chưa có món nào được phục vụ hôm nay.</div>';
+    }
+
+    const recentOrders = $('overviewRecentOrders');
+    const orders = Array.isArray(summary.recentOrders) ? summary.recentOrders : [];
+    if (recentOrders) {
+      recentOrders.innerHTML = orders.length ? orders.map((order) => {
+        const status = normalizeStatus(order.status);
+        const statusClass = String(status || '').toLowerCase();
+        const context = order.orderType === 'Takeaway' ? 'Mang về' : `Bàn ${order.tableNumber || '--'}`;
+        return `<div class="overview-recent-order">
+          <div class="overview-recent-main"><span><a class="overview-order-code" href="/#orderSection" title="${fmt.escapeHTML(order.code || '')}">${fmt.escapeHTML(shortCode(order))}</a><small>${fmt.escapeHTML(context)} · ${fmt.escapeHTML(order.customerName || 'Khách lẻ')} · ${fmt.escapeHTML(fmt.timeAgo(order.createdAt))}</small></span></div>
+          <span class="overview-order-status ${statusClass}">${fmt.escapeHTML(ORDER_STATUS_LABEL[status] || status)}</span>
+        </div>`;
+      }).join('') : '<div class="overview-empty"><i class="bi bi-receipt"></i>Chưa có đơn hàng nào hôm nay.</div>';
+    }
+  }
+
+  async function loadOverview() {
+    const date = localDateValue();
+    const dateLabel = $('overviewDateLabel');
+    const errorPanel = $('overviewError');
+    if (dateLabel) dateLabel.textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (errorPanel) { errorPanel.hidden = true; errorPanel.textContent = ''; }
+    try {
+      const [summaryResponse, tableResponse] = await Promise.all([
+        api.get(`/reports/dashboard?date=${encodeURIComponent(date)}`),
+        api.get('/tables').catch(() => []),
+      ]);
+      const summary = summaryResponse || {};
+      const tables = Array.isArray(tableResponse) ? tableResponse : tableResponse?.data || [];
+      summary.tables = {
+        total: tables.length,
+        available: tables.filter((table) => table.status === 'AVAILABLE').length,
+        occupied: tables.filter((table) => table.status === 'OCCUPIED').length,
+        reserved: tables.filter((table) => table.status === 'RESERVED').length,
+      };
+      renderOverview(summary);
+    } catch (error) {
+      if (errorPanel) {
+        errorPanel.textContent = error.message || 'Không thể tải dữ liệu tổng quan.';
+        errorPanel.hidden = false;
+      }
+    }
+  }
+
   function handleRouting() {
-    const hash = window.location.hash || '#orderSection';
+    const hash = window.location.hash || '#overviewSection';
     let targetId = hash.replace('#', '');
 
     if (!$(targetId)) {
-      targetId = 'orderSection';
+      targetId = 'overviewSection';
     }
 
     document.querySelectorAll('.content-section-view').forEach((sec) => {
@@ -298,7 +409,7 @@
     const activeSec = $(targetId);
 
     if (activeSec) {
-      activeSec.style.display = 'block';
+      activeSec.style.display = targetId === 'overviewSection' ? 'grid' : 'block';
     }
 
     const stats = $('statsGrid');
@@ -322,7 +433,7 @@
         'active',
         href === `#${targetId}` ||
         href === `/#${targetId}` ||
-        (targetId === 'orderSection' && !hasExplicitRoute && href === '/')
+        (targetId === 'overviewSection' && href === '/')
       );
     });
 
@@ -332,15 +443,16 @@
       );
     }
 
-    if (targetId === 'orderSection') {
+    if (targetId === 'overviewSection') {
+      loadOverview();
+      loadCounts();
+    } else if (targetId === 'orderSection') {
       loadOrders();
       loadCounts();
     } else if (targetId === 'tablesSection') {
       fetchTablesMaster();
     } else if (targetId === 'menuSection') {
       fetchMenuMaster();
-    } else if (targetId === 'inventorySection') {
-      fetchInventoryMaster();
     } else if (targetId === 'staffSection') {
       fetchStaffMaster();
     }
@@ -349,7 +461,7 @@
   window.addEventListener('hashchange', handleRouting);
 
   /* =====================================================
-     MASTER DATA: TABLES, MENU, INVENTORY, STAFF
+     MASTER DATA: TABLES, MENU, STAFF
      ===================================================== */
 
   // 1. TABLES
@@ -509,7 +621,7 @@
         </td>
 
         <td style="padding:12px;">
-          ${fmt.escapeHTML(m.category || 'Món chính')}
+          ${fmt.escapeHTML(['drink', 'drinks', 'beverage', 'beverages', 'đồ uống'].includes(String(m.category || '').trim().toLocaleLowerCase('vi')) ? 'Đồ uống' : 'Món ăn')}
         </td>
 
         <td style="padding:12px;color:#059669;font-weight:700;">
@@ -552,92 +664,7 @@
     ui.toast('Mở form Thêm món ăn mới', 'info');
   };
 
-  // 3. INVENTORY
-
-  async function fetchInventoryMaster() {
-    const tbody = $('inventoryTableBody');
-
-    if (!tbody) return;
-
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="4" style="padding:24px;text-align:center;color:#6b7280;">
-          Đang tải kho hàng...
-        </td>
-      </tr>
-    `;
-
-    try {
-      const res = await api.get('/inventory');
-      const data = Array.isArray(res) ? res : res?.data || [];
-
-      renderInventoryMaster(data);
-    } catch (err) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="4" style="padding:24px;text-align:center;color:#dc2626;">
-            ${fmt.escapeHTML(err.message || 'Không thể tải kho hàng')}
-          </td>
-        </tr>
-      `;
-    }
-  }
-
-  function renderInventoryMaster(items) {
-    const tbody = $('inventoryTableBody');
-
-    if (!tbody) return;
-
-    if (!items.length) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="4" style="padding:24px;text-align:center;color:#6b7280;">
-            Kho trống
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    tbody.innerHTML = items.map((i) => `
-      <tr style="border-bottom:1px solid #f3f4f6;">
-
-        <td style="padding:12px;font-weight:600;color:#1f2937;">
-          ${fmt.escapeHTML(i.name)}
-        </td>
-
-        <td style="padding:12px;font-weight:700;color:#2563eb;">
-          ${fmt.escapeHTML(i.quantity)}
-        </td>
-
-        <td style="padding:12px;color:#6b7280;">
-          ${fmt.escapeHTML(i.unit || 'đơn vị')}
-        </td>
-
-        <td style="padding:12px;text-align:right;">
-          <button
-            onclick="ui.toast('Sửa kho ID: ${fmt.escapeHTML(i.id)}', 'info')"
-            style="color:#2563eb;background:none;border:none;cursor:pointer;margin-right:8px;"
-          >
-            Sửa
-          </button>
-
-          <button
-            onclick="if(confirm('Xóa nguyên liệu?')) ui.toast('Đã xóa ID: ${fmt.escapeHTML(i.id)}', 'success')"
-            style="color:#dc2626;background:none;border:none;cursor:pointer;"
-          >
-            Xóa
-          </button>
-        </td>
-      </tr>
-    `).join('');
-  }
-
-  window.openInventoryModal = () => {
-    ui.toast('Mở form Thêm nguyên liệu kho', 'info');
-  };
-
-  // 4. STAFF
+  // 3. STAFF
 
   async function fetchStaffMaster() {
     const tbody = $('staffTableBody');
@@ -752,6 +779,8 @@
 
       if (state.status !== 'ALL') {
         params.set('status', state.status);
+      } else {
+        params.set('excludeServed', 'true');
       }
 
       if (state.search) {
@@ -809,7 +838,7 @@
   }
 
   async function loadCounts() {
-    const keys = ['ALL', ...STATUS_KEYS];
+    const keys = ['ALL', 'ACTIVE', ...STATUS_KEYS];
 
     const results = await Promise.allSettled(
       keys.map((key) => {
@@ -818,7 +847,9 @@
           limit: '1'
         });
 
-        if (key !== 'ALL') {
+        if (key === 'ACTIVE') {
+          params.set('excludeServed', 'true');
+        } else if (key !== 'ALL') {
           params.set('status', key);
         }
 
@@ -844,7 +875,10 @@
   function refreshAll({ silent = false } = {}) {
     return Promise.all([
       loadOrders({ silent }),
-      loadCounts()
+      loadCounts(),
+      !window.location.hash || window.location.hash === '#overviewSection'
+        ? loadOverview()
+        : Promise.resolve(),
     ]);
   }
 
@@ -875,14 +909,16 @@
     setText('preparingOrders', c.PREPARING);
     setText('readyOrders', c.READY);
 
-    setText('countAll', c.ALL);
+    setText('countAll', c.ACTIVE);
     setText('countPending', c.PENDING);
     setText('countPreparing', c.PREPARING);
     setText('countReady', c.READY);
     setText('countServed', c.SERVED);
-    setText('countCancelled', c.CANCELLED);
 
-    setText('sidebarOrderCount', c.PENDING);
+    const unfinishedCount = c.PENDING + c.PREPARING;
+    setText('sidebarOrderCount', unfinishedCount);
+    $('sidebarOrderCount')?.classList.toggle('has-unfinished-orders', unfinishedCount > 0);
+    $('sidebarOrderCount')?.closest('.nav-item')?.classList.toggle('has-unfinished-orders', unfinishedCount > 0);
 
     const dot = $('notificationDot');
 
@@ -895,6 +931,8 @@
     const grid = $('orderGrid');
 
     if (!grid) return;
+
+    grid.classList.toggle('is-served-list', state.status === ORDER_STATUS.SERVED);
 
     if (state.error) {
       grid.innerHTML = `
@@ -951,8 +989,35 @@
     }
 
     grid.innerHTML = state.orders
-      .map(renderOrderCard)
+      .map(state.status === ORDER_STATUS.SERVED ? renderServedOrderRow : renderOrderCard)
       .join('');
+  }
+
+  function renderServedOrderRow(order) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const quantity = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const isTakeaway = order.orderType === 'Takeaway';
+    const label = isTakeaway ? 'Mang về' : `Bàn ${order.tableNumber || '--'}`;
+
+    return `
+      <article class="served-order-row">
+        <div class="served-order-primary">
+          <strong title="${fmt.escapeHTML(order.code || '')}">${fmt.escapeHTML(shortCode(order))}</strong>
+          ${statusBadge(ORDER_STATUS.SERVED)}
+          <span class="served-order-time"><i class="bi bi-clock"></i> ${fmt.escapeHTML(fmt.timeAgo(order.updatedAt || order.createdAt))}</span>
+        </div>
+        <div class="served-order-context">
+          <span><i class="bi ${isTakeaway ? 'bi-bag' : 'bi-grid'}"></i> ${fmt.escapeHTML(label)}</span>
+          <span><i class="bi bi-person"></i> ${fmt.escapeHTML(order.customerName || 'Khách lẻ')}</span>
+        </div>
+        <div class="served-order-summary">
+          <span>${items.length} món · ${quantity} phần</span>
+          <strong>${fmt.escapeHTML(fmt.currency(order.totalAmount))}</strong>
+        </div>
+        <button type="button" class="btn-detail" data-action="detail" data-id="${fmt.escapeHTML(order.id)}">
+          <i class="bi bi-eye"></i> Chi tiết
+        </button>
+      </article>`;
   }
 
   /* =====================================================
@@ -965,9 +1030,12 @@
     const items = Array.isArray(order.items) ? order.items : [];
     const busy = state.busyIds.has(id);
     const late = isLate(order);
+    const isTakeaway = order.orderType === 'Takeaway';
 
-    const visibleItems = items.slice(0, MAX_ITEMS_ON_CARD);
+    const isPreparing = status === ORDER_STATUS.PREPARING;
+    const visibleItems = isPreparing ? items : items.slice(0, MAX_ITEMS_ON_CARD);
     const hiddenCount = items.length - visibleItems.length;
+    const allItemsPrepared = items.length > 0 && items.every((item) => item.isPrepared);
 
     const totalQuantity = items.reduce(
       (sum, item) => sum + (Number(item.quantity) || 0),
@@ -976,9 +1044,18 @@
 
     const itemRows = visibleItems.length
       ? visibleItems.map((item) => `
-          <div class="order-item-row">
-
-            ${renderItemImage(item, 'order-item-thumb')}
+          <${isPreparing ? 'label' : 'div'} class="order-item-row ${isPreparing ? 'order-item-row-checkable' : ''} ${item.isPrepared ? 'is-item-prepared' : ''}">
+            ${isPreparing ? `
+              <input
+                class="order-item-check"
+                type="checkbox"
+                data-order-item-check
+                data-order-id="${fmt.escapeHTML(id)}"
+                data-item-id="${fmt.escapeHTML(item.id)}"
+                aria-label="Đánh dấu ${fmt.escapeHTML(item.name || 'món ăn')} đã hoàn thành"
+                ${item.isPrepared ? 'checked' : ''}
+                ${busy ? 'disabled' : ''}
+              >` : ''}
 
             <span class="order-item-name">
               ${fmt.escapeHTML(item.name || 'Món ăn')}
@@ -998,7 +1075,7 @@
             <span class="order-item-quantity">
               x${fmt.escapeHTML(item.quantity)}
             </span>
-          </div>
+          </${isPreparing ? 'label' : 'div'}>
         `).join('')
       : `
         <div class="order-item-row">
@@ -1010,19 +1087,22 @@
 
     const actions = getActions(status);
 
-    const actionButtons = actions.map((action) => `
+    const actionButtons = actions.map((action) => {
+      const disabled = busy || (action.to === ORDER_STATUS.READY && !allItemsPrepared);
+      return `
       <button
         type="button"
         class="${action.className}"
         data-action="change-status"
         data-id="${fmt.escapeHTML(id)}"
         data-status="${action.to}"
-        ${busy ? 'disabled' : ''}
+        ${disabled ? 'disabled' : ''}
+        ${action.to === ORDER_STATUS.READY && !allItemsPrepared ? 'title="Hãy đánh dấu hoàn thành tất cả món trước"' : ''}
       >
         <i class="bi ${action.icon}"></i>
         ${action.label}
-      </button>
-    `).join('');
+      </button>`;
+    }).join('');
 
     return `
       <article
@@ -1054,11 +1134,11 @@
         <div class="order-meta">
 
           <div class="order-meta-item">
-            <i class="bi bi-grid"></i>
+            <i class="bi ${isTakeaway ? 'bi-bag' : 'bi-grid'}"></i>
             <span>
-              Bàn
+              ${isTakeaway ? 'Loại đơn' : 'Bàn'}
               <strong>
-                ${fmt.escapeHTML(order.tableNumber || '--')}
+                ${isTakeaway ? 'Mang về' : fmt.escapeHTML(order.tableNumber || '--')}
               </strong>
             </span>
           </div>
@@ -1075,7 +1155,7 @@
         <div class="order-items">
 
           <p class="order-items-title">
-            Món ăn (${items.length} món · ${totalQuantity} phần)
+            Món ăn (${items.length} món · ${totalQuantity} phần${isPreparing ? ` · Hoàn thành ${items.filter((item) => item.isPrepared).length}/${items.length}` : ''})
           </p>
 
           ${itemRows}
@@ -1116,6 +1196,8 @@
             <strong class="order-total">
               ${fmt.escapeHTML(fmt.currency(order.totalAmount))}
             </strong>
+            ${Number(order.discountAmount) > 0 ? `<small class="order-promotion-note">Đã giảm ${fmt.escapeHTML(fmt.currency(order.discountAmount))}</small>` : ''}
+            ${order.giftDescription ? `<small class="order-promotion-note gift"><i class="bi bi-gift"></i> ${fmt.escapeHTML(order.giftDescription)}</small>` : ''}
           </div>
 
           <button
@@ -1204,7 +1286,7 @@
 
         message:
           `Bạn có chắc muốn hủy đơn ${shortCode(order)} (bàn ${order.tableNumber})? ` +
-          'Nguyên liệu đã trừ sẽ được hoàn lại kho và không thể khôi phục đơn.',
+          'Đơn đã hủy sẽ không thể khôi phục.',
 
         confirmText: 'Hủy đơn',
         cancelText: 'Giữ lại',
@@ -1236,6 +1318,26 @@
       renderOrders();
 
       await refreshAll({ silent: true });
+    }
+  }
+
+  async function setItemPrepared(orderId, itemId, isPrepared, checkbox) {
+    const order = state.orders.find((item) => item.id === orderId);
+    const orderItem = order?.items?.find((item) => item.id === itemId);
+    if (!order || !orderItem || normalizeStatus(order.status) !== ORDER_STATUS.PREPARING) return;
+
+    checkbox.disabled = true;
+    try {
+      const result = await api.patch(
+        `${API_ORDERS}/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/prepared`,
+        { isPrepared },
+      );
+      orderItem.isPrepared = result.isPrepared;
+      renderOrders();
+    } catch (error) {
+      checkbox.checked = Boolean(orderItem.isPrepared);
+      checkbox.disabled = false;
+      ui.toast(error.message || 'Không thể cập nhật trạng thái món.', 'error', 5000);
     }
   }
 
@@ -1361,10 +1463,15 @@
         </div>
 
         <div>
-          <span>Bàn</span>
+          <span>${order.orderType === 'Takeaway' ? 'Loại đơn' : 'Bàn'}</span>
           <strong>
-            ${fmt.escapeHTML(order.tableNumber || '--')}
+            ${order.orderType === 'Takeaway' ? 'Mang về' : fmt.escapeHTML(order.tableNumber || '--')}
           </strong>
+        </div>
+
+        <div>
+          <span>Thanh toán</span>
+          <strong>${order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}${order.paymentMethod ? ` · ${({ CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', CARD: 'Thẻ' })[order.paymentMethod] || ''}` : ''}</strong>
         </div>
 
         <div>
@@ -1423,7 +1530,7 @@
       </div>
 
       <div class="detail-total">
-        <span>Tổng cộng</span>
+        <span>${Number(order.discountAmount) > 0 ? `Tạm tính ${fmt.escapeHTML(fmt.currency(order.subtotalAmount))} · Giảm ${fmt.escapeHTML(fmt.currency(order.discountAmount))}` : 'Tổng cộng'}${order.promotionSummary ? `<small class="order-promotion-note">${fmt.escapeHTML(order.promotionSummary)}</small>` : ''}${order.giftDescription ? `<small class="order-promotion-note gift">Quà tặng: ${fmt.escapeHTML(order.giftDescription)}</small>` : ''}</span>
 
         <strong>
           ${fmt.escapeHTML(fmt.currency(order.totalAmount))}
@@ -1521,6 +1628,191 @@
     });
   }
 
+  async function openCreateOrderModal() {
+    const modal = ui.openModal({
+      title: 'Tạo đơn hàng mới',
+      size: 'lg',
+      html: '<div class="create-order-loading">Đang tải thực đơn và bàn trống...</div>',
+      footerHTML: `
+        <button type="button" class="of-btn of-btn-ghost" data-create-cancel>Đóng</button>
+        <button type="button" class="of-btn of-btn-primary" data-create-submit disabled>
+          <i class="bi bi-credit-card"></i> Xác nhận thanh toán và tạo đơn
+        </button>
+      `,
+    });
+
+    try {
+      const [menuResponse, tablesResponse] = await Promise.all([
+        api.get('/menu?isAvailable=true'),
+        api.get('/tables'),
+      ]);
+      const menuItems = Array.isArray(menuResponse)
+        ? menuResponse
+        : menuResponse?.data || [];
+      const tables = (Array.isArray(tablesResponse)
+        ? tablesResponse
+        : tablesResponse?.data || []).filter((table) =>
+        String(table.status).toUpperCase() === 'AVAILABLE',
+      );
+
+      const cart = new Map();
+      let orderType = 'Takeaway';
+      let selectedTable = '';
+      let customerName = '';
+      let paymentMethod = 'CASH';
+
+      const render = () => {
+        const selectedItems = [...cart.entries()]
+          .map(([id, quantity]) => ({ item: menuItems.find((item) => item.id === id), quantity }))
+          .filter((entry) => entry.item);
+        const total = selectedItems.reduce(
+          (sum, entry) => sum + Number(entry.item.price || 0) * entry.quantity,
+          0,
+        );
+        const menuHtml = menuItems.length
+          ? menuItems.map((item) => {
+              const quantity = cart.get(item.id) || 0;
+              const image = getItemImage(item);
+              return `
+                <article class="create-menu-item">
+                  ${image ? `<img src="${fmt.escapeHTML(image)}" alt="" class="create-menu-image">` : '<div class="create-menu-image create-menu-placeholder"><i class="bi bi-egg-fried"></i></div>'}
+                  <div class="create-menu-info">
+                    <strong>${fmt.escapeHTML(item.name)}</strong>
+                    <span>${fmt.escapeHTML(fmt.currency(item.price))}</span>
+                  </div>
+                  <div class="create-menu-quantity">
+                    <button type="button" data-cart="minus" data-id="${fmt.escapeHTML(item.id)}" aria-label="Giảm số lượng">−</button>
+                    <span>${quantity}</span>
+                    <button type="button" data-cart="plus" data-id="${fmt.escapeHTML(item.id)}" aria-label="Thêm món">+</button>
+                  </div>
+                </article>
+              `;
+            }).join('')
+          : '<p class="create-order-empty">Chưa có món nào đang kinh doanh.</p>';
+
+        const cartHtml = selectedItems.length
+          ? selectedItems.map(({ item, quantity }) => `
+              <div class="create-cart-row">
+                <span>${fmt.escapeHTML(item.name)} <small>× ${quantity}</small></span>
+                <strong>${fmt.escapeHTML(fmt.currency(Number(item.price || 0) * quantity))}</strong>
+              </div>
+            `).join('')
+          : '<p class="create-order-empty">Chọn món để xem hóa đơn.</p>';
+
+        modal.body.innerHTML = `
+          <div class="create-order-type" role="group" aria-label="Loại đơn hàng">
+            <button type="button" data-order-type="Takeaway" class="${orderType === 'Takeaway' ? 'active' : ''}">
+              <i class="bi bi-bag"></i> Mang về
+            </button>
+            <button type="button" data-order-type="Dine-in" class="${orderType === 'Dine-in' ? 'active' : ''}">
+              <i class="bi bi-grid"></i> Ăn tại bàn
+            </button>
+          </div>
+          ${orderType === 'Dine-in' ? `
+            <label class="create-order-field">Chọn bàn còn trống
+              <select data-order-table>
+                <option value="">-- Chọn bàn --</option>
+                ${tables.map((table) => `<option value="${fmt.escapeHTML(table.tableNumber)}" ${selectedTable === table.tableNumber ? 'selected' : ''}>Bàn ${fmt.escapeHTML(table.tableNumber)} · ${Number(table.capacity || 0)} chỗ</option>`).join('')}
+              </select>
+              ${tables.length ? '' : '<small>Hiện không có bàn trống. Hãy chọn Mang về hoặc giải phóng một bàn.</small>'}
+            </label>
+          ` : '<p class="create-order-hint">Đơn mang về không cần chọn bàn.</p>'}
+          <label class="create-order-field">Tên khách (không bắt buộc)
+            <input type="text" maxlength="255" data-order-customer value="${fmt.escapeHTML(customerName)}" placeholder="Khách lẻ">
+          </label>
+          <div class="create-order-columns">
+            <section>
+              <h3>Thực đơn</h3>
+              <div class="create-menu-list">${menuHtml}</div>
+            </section>
+            <section class="create-order-summary">
+              <h3>Hóa đơn</h3>
+              <div class="create-cart-list">${cartHtml}</div>
+              <div class="create-order-total"><span>Tổng cộng</span><strong>${fmt.escapeHTML(fmt.currency(total))}</strong></div>
+              <label class="create-order-field">Phương thức thanh toán
+                <select data-order-payment>
+                  <option value="CASH" ${paymentMethod === 'CASH' ? 'selected' : ''}>Tiền mặt</option>
+                  <option value="TRANSFER" ${paymentMethod === 'TRANSFER' ? 'selected' : ''}>Chuyển khoản</option>
+                  <option value="CARD" ${paymentMethod === 'CARD' ? 'selected' : ''}>Thẻ</option>
+                </select>
+              </label>
+              <small class="create-order-hint">Khi xác nhận, hệ thống sẽ ghi nhận đơn đã thanh toán.</small>
+            </section>
+          </div>
+        `;
+
+        const submit = modal.footer.querySelector('[data-create-submit]');
+        const tableNumber = selectedTable;
+        submit.disabled = selectedItems.length === 0 || (orderType === 'Dine-in' && !tableNumber);
+      };
+
+      render();
+      modal.body.addEventListener('click', (event) => {
+        const typeButton = event.target.closest('[data-order-type]');
+        if (typeButton) {
+          orderType = typeButton.dataset.orderType;
+          render();
+          return;
+        }
+        const cartButton = event.target.closest('[data-cart]');
+        if (cartButton) {
+          const current = cart.get(cartButton.dataset.id) || 0;
+          const next = current + (cartButton.dataset.cart === 'plus' ? 1 : -1);
+          if (next > 0) cart.set(cartButton.dataset.id, next);
+          else cart.delete(cartButton.dataset.id);
+          render();
+        }
+      });
+      modal.body.addEventListener('change', (event) => {
+        if (event.target.matches('[data-order-table]')) {
+          selectedTable = event.target.value;
+          const submit = modal.footer.querySelector('[data-create-submit]');
+          submit.disabled = cart.size === 0 || !event.target.value;
+        }
+        if (event.target.matches('[data-order-payment]')) {
+          paymentMethod = event.target.value;
+        }
+      });
+      modal.body.addEventListener('input', (event) => {
+        if (event.target.matches('[data-order-customer]')) {
+          customerName = event.target.value;
+        }
+      });
+      modal.footer.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-create-cancel]')) {
+          modal.close();
+          return;
+        }
+        if (!event.target.closest('[data-create-submit]')) return;
+        const submit = modal.footer.querySelector('[data-create-submit]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        try {
+          const tableNumber = selectedTable;
+          const trimmedCustomerName = customerName.trim();
+          const order = await api.post(API_ORDERS, {
+            orderType,
+            ...(orderType === 'Dine-in' ? { tableNumber } : {}),
+            ...(trimmedCustomerName ? { customerName: trimmedCustomerName } : {}),
+            paymentMethod,
+            items: [...cart.entries()].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
+          });
+          modal.close();
+          ui.toast(`Đã tạo và ghi nhận thanh toán đơn ${shortCode(order)}.`, 'success');
+          state.page = 1;
+          state.status = 'ALL';
+          selectStatus('ALL');
+          refreshAll({ silent: true });
+        } catch (error) {
+          ui.toast(error.message || 'Không thể tạo đơn hàng.', 'error');
+          submit.disabled = false;
+        }
+      });
+    } catch (error) {
+      modal.body.innerHTML = `<p class="create-order-error">${fmt.escapeHTML(error.message || 'Không tải được thực đơn hoặc bàn.')}</p>`;
+    }
+  }
+
   /* =====================================================
      EVENT LISTENERS
      ===================================================== */
@@ -1544,6 +1836,9 @@
         }
       });
     }
+
+    const refreshOverview = $('refreshOverview');
+    if (refreshOverview) refreshOverview.addEventListener('click', () => loadOverview());
 
     const tabs = $('orderTabs');
 
@@ -1629,6 +1924,17 @@
           refreshAll();
         }
       });
+
+      grid.addEventListener('change', (e) => {
+        const checkbox = e.target.closest('[data-order-item-check]');
+        if (!checkbox) return;
+        setItemPrepared(
+          checkbox.dataset.orderId,
+          checkbox.dataset.itemId,
+          checkbox.checked,
+          checkbox,
+        );
+      });
     }
 
     const bell = $('notificationButton');
@@ -1637,12 +1943,6 @@
       bell.addEventListener('click', () => {
         selectStatus('PENDING');
       });
-    }
-
-    const support = $('supportButton');
-
-    if (support) {
-      support.addEventListener('click', openSupport);
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -1682,6 +1982,14 @@
     );
 
     bindEvents();
+
+    try {
+      const paidOrderCode = sessionStorage.getItem('orderflow_payment_success');
+      if (paidOrderCode) {
+        sessionStorage.removeItem('orderflow_payment_success');
+        ui.toast(`Thanh toán đơn ${paidOrderCode} thành công. Đơn đã được thêm vào danh sách.`);
+      }
+    } catch { /* browser storage may be disabled */ }
 
     handleRouting();
 

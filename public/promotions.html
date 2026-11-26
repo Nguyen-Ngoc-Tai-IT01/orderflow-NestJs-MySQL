@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrderFlow | Khuyến mãi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="/css/orders-extra.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/readable-fonts.css">
+  <link rel="stylesheet" href="/css/promotions.css">
+</head>
+<body data-page="promotions" data-title="Khuyến mãi" data-subtitle="Thiết lập ưu đãi cho thực đơn, thành viên và hóa đơn." data-search="off">
+  <div class="app-container">
+    <main class="main-content">
+      <div id="shellHeader"></div>
+      <div class="dashboard-content">
+        <section class="promo-hero">
+          <div class="promo-hero-icon"><i class="bi bi-stars"></i></div>
+          <div><h2>Chương trình thu hút khách hàng</h2><p>Tạo ưu đãi có thời hạn, đổi điểm thành mã giảm giá hoặc tặng quà theo giá trị hóa đơn.</p></div>
+          <button type="button" class="of-btn of-btn-primary" id="addPromotion"><i class="bi bi-plus-lg"></i> Tạo chương trình</button>
+        </section>
+        <section class="promo-type-guide" aria-label="Các loại chương trình khuyến mãi">
+          <article><span class="promo-guide-icon menu"><i class="bi bi-percent"></i></span><div><strong>Giảm giá món</strong><small>Giảm % món ăn, đồ uống, combo hoặc toàn thực đơn trong thời gian chọn.</small></div></article>
+          <article><span class="promo-guide-icon points"><i class="bi bi-ticket-perforated"></i></span><div><strong>Đổi điểm thành mã</strong><small>Thành viên đổi điểm tích lũy lấy mã giảm giá dùng một lần.</small></div></article>
+          <article><span class="promo-guide-icon gift"><i class="bi bi-gift"></i></span><div><strong>Quà theo hóa đơn</strong><small>Tặng quà khi tổng đơn đạt mức chi tiêu quy định.</small></div></article>
+        </section>
+        <section class="orders-section promo-list-section">
+          <div class="section-header"><div><h2>Danh sách chương trình</h2><p id="promotionCount">Đang tải chương trình...</p></div><button type="button" class="refresh-button" id="refreshPromotions"><i class="bi bi-arrow-clockwise"></i> Làm mới</button></div>
+          <div class="promo-filters" id="promotionFilters">
+            <button type="button" class="active" data-filter="ALL">Tất cả</button>
+            <button type="button" data-filter="MENU_DISCOUNT">Giảm giá món</button>
+            <button type="button" data-filter="POINT_REDEMPTION">Đổi điểm</button>
+            <button type="button" data-filter="ORDER_GIFT">Quà hóa đơn</button>
+          </div>
+          <div id="promotionGrid" class="promo-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/js/common.js"></script>
+  <script src="/js/pages-common.js"></script>
+  <script src="/js/promotions.js"></script>
+</body>
+</html>
