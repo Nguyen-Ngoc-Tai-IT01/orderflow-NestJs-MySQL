@@ -1,15 +1,18 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 
+import { Role } from '../../common/enums/role.enum';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -18,6 +21,7 @@ import { QueryOrderDto } from './dto/query-order.dto';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
 import { UpdateOrderItemPreparedDto } from './dto/update-order-item-prepared.dto';
 import { UpdateOrderCustomerDto } from './dto/update-order-customer.dto';
+import { OrderStatus } from './entities/order.entity';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
@@ -90,11 +94,15 @@ export class OrdersController {
   // Cập nhật trạng thái đơn hàng
   @Patch(':id/status')
   updateStatus(
+    @Req() request: { user: { role: Role } },
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
 
     @Body() updateOrderDto: UpdateOrderDto,
   ) {
+    if (request.user.role === Role.EMPLOYEE && updateOrderDto.status === OrderStatus.CANCELLED) {
+      throw new ForbiddenException('Nhân viên không có quyền hủy đơn hàng');
+    }
     return this.ordersService.updateStatus(id, updateOrderDto.status);
   }
 }

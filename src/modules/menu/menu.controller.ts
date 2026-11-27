@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   StreamableFile,
   UploadedFile,
   UseGuards,
@@ -21,7 +22,10 @@ import { createReadStream, mkdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+import { Role } from '../../common/enums/role.enum';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { MenuService } from './menu.service';
 import { CreateMenuItemDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -80,14 +84,16 @@ export class MenuController {
 
   // Thêm món ăn.
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   create(@Body() createMenuItemDto: CreateMenuItemDto) {
     return this.menuService.create(createMenuItemDto);
   }
 
   // Tải ảnh món ăn.
   @Post(':id/image')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @UseInterceptors(
     FileInterceptor('image', {
       storage: diskStorage({
@@ -149,17 +155,20 @@ export class MenuController {
 
   // Cập nhật món ăn.
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER)
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateMenuDto: UpdateMenuDto,
+    @Req() request: { user: { role: Role } },
   ) {
-    return this.menuService.update(id, updateMenuDto);
+    return this.menuService.update(id, updateMenuDto, request.user.role);
   }
 
   // Xóa mềm: chuyển món sang trạng thái ngừng kinh doanh.
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.menuService.remove(id);
   }

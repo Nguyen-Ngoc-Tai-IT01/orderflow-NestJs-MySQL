@@ -13,6 +13,7 @@
     ORDER_STATUS_LABEL,
     normalizeStatus,
     api,
+    auth,
     fmt,
     ui
   } = window.OF;
@@ -22,6 +23,10 @@
   const POLL_INTERVAL = 15000;
   const MAX_ITEMS_ON_CARD = 4;
   const LATE_MINUTES = 15;
+  const IS_EMPLOYEE = auth.getUser()?.role === 'Employee';
+  const IS_MANAGER = auth.getUser()?.role === 'Manager';
+  const EMPLOYEE_SECTIONS = new Set(['orderSection', 'tablesSection', 'menuSection', 'customersSection']);
+  const MANAGER_SECTIONS = new Set(['orderSection']);
 
   const STATUS_KEYS = [
     ORDER_STATUS.PENDING,
@@ -208,7 +213,10 @@
   }
 
   function getActions(status) {
-    return STATUS_ACTIONS[status] || [];
+    const actions = STATUS_ACTIONS[status] || [];
+    return IS_EMPLOYEE
+      ? actions.filter((action) => action.to !== ORDER_STATUS.CANCELLED)
+      : actions;
   }
 
   function statusBadge(status) {
@@ -397,6 +405,31 @@
   function handleRouting() {
     const hash = window.location.hash || '#overviewSection';
     let targetId = hash.replace('#', '');
+
+    if ((IS_EMPLOYEE && !EMPLOYEE_SECTIONS.has(targetId)) || (IS_MANAGER && !MANAGER_SECTIONS.has(targetId))) {
+      targetId = 'orderSection';
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#orderSection`);
+    }
+
+    if (IS_EMPLOYEE || IS_MANAGER) {
+      const allowedLinks = IS_EMPLOYEE
+        ? new Set(['/#orderSection', '/tables.html', '/menu.html', '/customers.html'])
+        : new Set(['/#orderSection', '/tables.html', '/menu.html', '/customers.html', '/staff.html', '/reports.html', '/promotions.html']);
+      document.querySelectorAll('.sidebar-nav .nav-item').forEach((item) => {
+        item.style.display = allowedLinks.has(item.getAttribute('href')) ? '' : 'none';
+      });
+      document.querySelectorAll('.sidebar-nav .nav-heading').forEach((heading, index) => {
+        heading.style.display = index > 0 && !IS_MANAGER ? 'none' : '';
+      });
+      const profileName = document.querySelector('.profile-info strong');
+      const profileRole = document.querySelector('.profile-info span');
+      const profileAvatar = document.querySelector('.profile-avatar');
+      const user = auth.getUser();
+      const roleLabel = IS_EMPLOYEE ? 'Nhân viên' : IS_MANAGER ? 'Quản lý' : 'Quản trị viên';
+      if (profileName) profileName.textContent = user?.username || roleLabel;
+      if (profileRole) profileRole.textContent = roleLabel;
+      if (profileAvatar) profileAvatar.textContent = (user?.username || 'N').slice(0, 1).toUpperCase();
+    }
 
     if (!$(targetId)) {
       targetId = 'overviewSection';
@@ -1059,6 +1092,9 @@
 
             <span class="order-item-name">
               ${fmt.escapeHTML(item.name || 'Món ăn')}
+              ${Array.isArray(item.comboComponents) && item.comboComponents.length
+                ? `<small class="order-item-composition">Gồm: ${item.comboComponents.map((component) => `${fmt.escapeHTML(component.name)} × ${fmt.escapeHTML(component.quantity)}`).join(' · ')}</small>`
+                : ''}
 
               ${
                 item.note
@@ -1269,7 +1305,12 @@
     const current = normalizeStatus(order.status);
     const target = normalizeStatus(targetStatus);
 
-    const action = (STATUS_ACTIONS[current] || [])
+    if (IS_EMPLOYEE && target === ORDER_STATUS.CANCELLED) {
+      ui.toast('Nhân viên không có quyền hủy đơn hàng.', 'error');
+      return;
+    }
+
+    const action = getActions(current)
       .find((a) => a.to === target);
 
     if (!action) {
@@ -1656,6 +1697,7 @@
       );
 
       const cart = new Map();
+      const cartNotes = new Map();
       let orderType = 'Takeaway';
       let selectedTable = '';
       let customerName = '';
@@ -1693,7 +1735,9 @@
         const cartHtml = selectedItems.length
           ? selectedItems.map(({ item, quantity }) => `
               <div class="create-cart-row">
-                <span>${fmt.escapeHTML(item.name)} <small>× ${quantity}</small></span>
+                <span class="create-cart-item-info"><span>${fmt.escapeHTML(item.name)} <small>× ${quantity}</small></span>
+                  <input type="text" class="create-cart-note" data-cart-note="${fmt.escapeHTML(item.id)}" maxlength="255" value="${fmt.escapeHTML(cartNotes.get(item.id) || '')}" placeholder="Ghi chú (không bắt buộc)" aria-label="Ghi chú cho ${fmt.escapeHTML(item.name)}">
+                </span>
                 <strong>${fmt.escapeHTML(fmt.currency(Number(item.price || 0) * quantity))}</strong>
               </div>
             `).join('')
@@ -1759,7 +1803,10 @@
           const current = cart.get(cartButton.dataset.id) || 0;
           const next = current + (cartButton.dataset.cart === 'plus' ? 1 : -1);
           if (next > 0) cart.set(cartButton.dataset.id, next);
-          else cart.delete(cartButton.dataset.id);
+          else {
+            cart.delete(cartButton.dataset.id);
+            cartNotes.delete(cartButton.dataset.id);
+          }
           render();
         }
       });
@@ -1776,6 +1823,9 @@
       modal.body.addEventListener('input', (event) => {
         if (event.target.matches('[data-order-customer]')) {
           customerName = event.target.value;
+        }
+        if (event.target.matches('[data-cart-note]')) {
+          cartNotes.set(event.target.dataset.cartNote, event.target.value.slice(0, 255));
         }
       });
       modal.footer.addEventListener('click', async (event) => {
@@ -1795,14 +1845,13 @@
             ...(orderType === 'Dine-in' ? { tableNumber } : {}),
             ...(trimmedCustomerName ? { customerName: trimmedCustomerName } : {}),
             paymentMethod,
-            items: [...cart.entries()].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
+            items: [...cart.entries()].map(([menuItemId, quantity]) => ({
+              menuItemId,
+              quantity,
+              ...(cartNotes.get(menuItemId)?.trim() ? { note: cartNotes.get(menuItemId).trim() } : {}),
+            })),
           });
-          modal.close();
-          ui.toast(`Đã tạo và ghi nhận thanh toán đơn ${shortCode(order)}.`, 'success');
-          state.page = 1;
-          state.status = 'ALL';
-          selectStatus('ALL');
-          refreshAll({ silent: true });
+          window.location.assign(`/receipt.html?orderId=${encodeURIComponent(order.id)}`);
         } catch (error) {
           ui.toast(error.message || 'Không thể tạo đơn hàng.', 'error');
           submit.disabled = false;
@@ -1982,6 +2031,13 @@
     );
 
     bindEvents();
+
+    api.get('/auth/profile').then((profile) => {
+      const name = document.querySelector('.profile-info strong');
+      const avatar = document.querySelector('.profile-avatar');
+      if (name) name.textContent = profile.fullName || profile.username || name.textContent;
+      if (avatar) avatar.textContent = (profile.fullName || profile.username || 'A').trim().slice(0, 1).toLocaleUpperCase('vi');
+    }).catch(() => {});
 
     try {
       const paidOrderCode = sessionStorage.getItem('orderflow_payment_success');

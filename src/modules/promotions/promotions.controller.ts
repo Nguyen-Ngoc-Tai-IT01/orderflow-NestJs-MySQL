@@ -1,5 +1,8 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Role } from '../../common/enums/role.enum';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { PromotionInputDto, RedeemVoucherDto } from './dto/promotion-input.dto';
 import { PromotionsService } from './promotions.service';
 
@@ -17,6 +20,8 @@ export class PromotionsController {
   list() { return this.promotionsService.list(); }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   create(@Body() input: PromotionInputDto) { return this.promotionsService.create(input); }
 
   @Post(':id/redeem')
@@ -25,11 +30,15 @@ export class PromotionsController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   update(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() input: PromotionInputDto) {
     return this.promotionsService.update(id, input);
   }
 
   @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   remove(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.promotionsService.remove(id);
   }

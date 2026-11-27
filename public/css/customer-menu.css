@@ -1,0 +1,63 @@
+:root { font-family: Inter, Arial, sans-serif; color: #1c2b23; background: #f4f8f5; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button, input { font: inherit; }
+.customer-header { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 max(24px, calc((100vw - 1320px) / 2)); border-bottom: 1px solid #e1eae4; background: #fff; }
+.brand { display: inline-flex; align-items: center; gap: 11px; color: inherit; text-decoration: none; }
+.brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: #12a46a; font-size: 20px; }
+.brand strong, .brand small { display: block; }
+.brand strong { font-size: 17px; font-weight: 800; }
+.brand small { margin-top: 2px; color: #718078; font-size: 12px; }
+.header-note { display: flex; align-items: center; gap: 8px; color: #56806a; font-size: 13px; font-weight: 600; }
+.customer-main { width: min(1600px, calc(100% - 48px)); margin: 0 auto; }
+.menu-intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 38px 0 25px; }
+.eyebrow { color: #0d9660; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+.menu-intro h1 { margin: 7px 0 6px; font-size: clamp(26px, 3vw, 34px); line-height: 1.2; letter-spacing: -.7px; }
+.menu-intro p { margin: 0; color: #75837b; font-size: 14px; }
+.menu-search { width: min(340px, 100%); height: 45px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid #dce7df; border-radius: 10px; color: #819087; background: #fff; }
+.menu-search:focus-within { border-color: #16a36a; box-shadow: 0 0 0 3px rgba(22,163,106,.1); }
+.menu-search input { width: 100%; border: 0; outline: 0; color: #24342b; background: transparent; font-size: 13px; }
+.menu-search input::placeholder { color: #9aa69f; }
+.menu-panel { min-height: 420px; padding: 20px; border: 1px solid #e1eae4; border-radius: 16px; background: #fff; box-shadow: 0 7px 22px rgba(29, 64, 42, .045); }
+.menu-tabs { display: flex; flex-wrap: wrap; gap: 9px; padding-bottom: 18px; border-bottom: 1px solid #e9efeb; }
+.menu-tabs button { min-height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 15px; border: 1px solid #e2eae5; border-radius: 9px; color: #617168; background: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: .15s ease; }
+.menu-tabs button:hover { border-color: #9ed8bd; color: #087b4e; }
+.menu-tabs button.is-active { border-color: #14a66a; color: #087b4e; background: #eaf7f0; }
+.menu-tabs button > span { min-width: 24px; padding: 3px 7px; border-radius: 99px; color: #547365; background: #edf2ee; font-size: 12px; text-align: center; }
+.menu-tabs button.is-active > span { color: #087b4e; background: #d3efdf; }
+.menu-status { padding: 36px 12px; color: #738178; font-size: 14px; text-align: center; }
+.menu-status:empty { display: none; }
+.menu-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 24px; padding-top: 12px; }
+.menu-card { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding: 10px 0; border: 0; border-bottom: 1px solid #e8ede9; border-radius: 0; background: transparent; }
+.menu-card:hover { background: #fbfdfb; }
+.menu-card-image, .menu-card-placeholder { width: 92px; height: 96px; display: block; border-radius: 9px; object-fit: cover; background: #fbf8ee; }
+.menu-card-placeholder { display: grid; place-items: center; color: #72a58a; font-size: 36px; }
+.menu-card-info { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; padding: 0; }
+.menu-card h2 { margin: 0; font-size: 15px; line-height: 1.4; }
+.menu-card-description { display: -webkit-box; min-height: 16px; margin: 3px 0 0; overflow: hidden; color: #737e77; font-size: 12px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.menu-card-price { display: block; margin-top: 4px; color: #17231d; font-size: 14px; font-weight: 800; }
+.menu-empty { width: 100%; padding: 48px 12px; color: #738178; text-align: center; }
+.menu-empty i { display: block; margin-bottom: 10px; color: #9bb8a6; font-size: 30px; }
+.menu-empty strong { display: block; margin-bottom: 5px; color: #33453a; font-size: 15px; }
+.customer-footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px 2px 28px; color: #7c8981; font-size: 12px; }
+@media (max-width: 1250px) { .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 20px; } }
+@media (max-width: 1000px) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .customer-header { height: 66px; padding: 0 16px; }
+  .header-note { font-size: 0; }
+  .header-note i { font-size: 19px; }
+  .customer-main { width: calc(100% - 28px); }
+  .menu-intro { align-items: stretch; flex-direction: column; gap: 16px; padding: 27px 0 18px; }
+  .menu-search { width: 100%; }
+  .menu-panel { min-height: 360px; padding: 13px; border-radius: 13px; }
+  .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+  .menu-card { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; }
+  .menu-card-image, .menu-card-placeholder { width: 82px; height: 86px; }
+  .menu-tabs button { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .menu-card h2 { font-size: 14px; }
+  .menu-card-description { min-height: 15px; font-size: 11px; }
+  .menu-card-price { font-size: 13px; }
+  .customer-footer { font-size: 10px; }
+}
+@media (max-width: 520px) { .menu-grid { grid-template-columns: 1fr; } .menu-card { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; } .menu-card-image, .menu-card-placeholder { width: 96px; height: 96px; } .menu-card h2 { font-size: 15px; } .menu-card-description { font-size: 12px; } .menu-card-price { font-size: 14px; } }
+@media (max-width: 400px) { .menu-tabs { gap: 6px; } .menu-tabs button { gap: 5px; padding: 0 8px; font-size: 13px; } .menu-card { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; } .menu-card-image, .menu-card-placeholder { width: 82px; height: 86px; } }

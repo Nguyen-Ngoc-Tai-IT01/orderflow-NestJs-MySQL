@@ -27,6 +27,7 @@
     search: '',
     error: '',
     busy: new Set(),
+    isManager: window.OF.auth.getUser()?.role === 'Manager',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -71,6 +72,11 @@
 
   function renderStats() {
     const count = (role) => state.users.filter((u) => u.role === role).length;
+
+    if (state.isManager) {
+      $('statAdmin').closest('.stat-card').style.display = 'none';
+      document.querySelector('#pageTabs [data-tab="Admin"]').style.display = 'none';
+    }
 
     $('statTotal').textContent = state.users.length;
     $('statAdmin').textContent = count('Admin');
@@ -185,6 +191,7 @@
             <span>Vai trò *</span>
             <select class="pg-select" name="role">
               ${Object.entries(ROLE_LABEL)
+                .filter(([value]) => !state.isManager || value !== 'Admin')
                 .map(
                   ([value, label]) =>
                     `<option value="${value}" ${(user?.role || 'Employee') === value ? 'selected' : ''}>${label}</option>`,

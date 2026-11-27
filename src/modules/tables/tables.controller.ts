@@ -11,6 +11,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { CreateTableDto } from './dto/create-table.dto';
 import { QueryTablesDto } from './dto/query-tables.dto';
@@ -23,6 +26,8 @@ export class TablesController {
   constructor(private readonly tablesService: TablesService) {}
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   create(@Body() dto: CreateTableDto) {
     return this.tablesService.create(dto);
   }
@@ -38,6 +43,8 @@ export class TablesController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateTableDto) {
     return this.tablesService.update(id, dto);
   }
@@ -56,6 +63,8 @@ export class TablesController {
   }
 
   @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.tablesService.remove(id);
   }

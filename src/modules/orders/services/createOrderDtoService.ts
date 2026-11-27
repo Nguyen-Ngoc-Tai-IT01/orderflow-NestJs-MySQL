@@ -10,6 +10,7 @@ import { randomInt } from 'crypto';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 
 import { Menu } from '../../menu/entities/menu.entity';
+import { MenuComboItem } from '../../menu/entities/menu-combo-item.entity';
 import { OrderType } from '../../../common/enums/order.enum';
 import {
   RestaurantTable,
@@ -370,6 +371,31 @@ export class OrdersService {
       .take(limit);
 
     const [data, total] = await queryBuilder.getManyAndCount();
+
+    const menuItemIds = [...new Set(data.flatMap((order) => (order.items || []).map((item) => item.menuItemId)))];
+    if (menuItemIds.length) {
+      const comboMenus = await this.dataSource.getRepository(Menu).find({
+        where: { id: In(menuItemIds), isCombo: true },
+        select: { id: true },
+      });
+      const comboIds = comboMenus.map((combo) => combo.id);
+      if (comboIds.length) {
+        const components = await this.dataSource.getRepository(MenuComboItem).find({
+          where: { comboMenuId: In(comboIds) },
+          relations: { item: true },
+        });
+        const componentsByCombo = new Map<string, Array<{ name: string; quantity: number }>>();
+        components.forEach((component) => {
+          const list = componentsByCombo.get(component.comboMenuId) || [];
+          list.push({ name: component.item.name, quantity: component.quantity });
+          componentsByCombo.set(component.comboMenuId, list);
+        });
+        data.forEach((order) => (order.items || []).forEach((item) => {
+          const comboComponents = componentsByCombo.get(item.menuItemId);
+          if (comboComponents) item.comboComponents = comboComponents;
+        }));
+      }
+    }
 
     return {
       data,

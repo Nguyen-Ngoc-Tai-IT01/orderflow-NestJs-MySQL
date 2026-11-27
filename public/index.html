@@ -27,7 +27,7 @@
 
     <!-- CSS -->
     <link rel="stylesheet" href="/css/dashboard.css" />
-    <link rel="stylesheet" href="/css/orders-extra.css?v=clickable-order-item-row-20261126" />
+    <link rel="stylesheet" href="/css/orders-extra.css?v=item-notes-20261127" />
     <link rel="stylesheet" href="/css/overview.css?v=dashboard-overview-20261126" />
     <link rel="stylesheet" href="/css/readable-fonts.css" />
   </head>
@@ -102,13 +102,14 @@
         </nav>
 
         <div class="sidebar-bottom">
-          <div class="profile">
+          <a class="profile profile-link" href="/profile.html" aria-label="Mở trang cá nhân">
             <div class="profile-avatar">A</div>
             <div class="profile-info">
               <strong>Quản trị viên</strong>
               <span>Quản lý bảng điều khiển</span>
             </div>
-          </div>
+            <span class="profile-more" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
+          </a>
         </div>
       </aside>
 
@@ -572,6 +573,6 @@
 
     <!-- Thứ tự quan trọng: common.js trước dashboard.js -->
     <script src="/js/common.js"></script>
-    <script src="/js/dashboard.js?v=clickable-order-item-row-20261126"></script>
+    <script src="/js/dashboard.js?v=item-notes-20261127"></script>
   </body>
 </html>

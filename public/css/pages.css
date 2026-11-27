@@ -634,7 +634,43 @@ body[data-page="customers"] .customer-tier-progress.tier-card-platinum { color: 
 
 .pg-menu-card.is-off .pg-menu-img img {
     filter: grayscale(1);
-    opacity: 0.55;
+    opacity: 0.72;
+}
+
+.pg-menu-card.is-off {
+    border-color: #bfc5c1;
+    background: #e7e9e8;
+    box-shadow: none;
+}
+
+.pg-menu-card.is-off .pg-menu-img {
+    background: #d4d8d5;
+}
+
+.pg-menu-card.is-off .pg-menu-img .pg-badge {
+    border-color: #505652;
+    background: #505652;
+    color: #fff;
+}
+
+.pg-menu-card.is-off .pg-menu-body {
+    background: linear-gradient(145deg, #f0f1f0 0%, #dfe2e0 100%);
+}
+
+.pg-menu-card.is-off .pg-menu-category,
+.pg-menu-card.is-off h3,
+.pg-menu-card.is-off .pg-menu-price,
+.pg-menu-card.is-off .pg-menu-price-sale {
+    color: #424744;
+}
+
+.pg-menu-card.is-off .pg-menu-price-original {
+    color: #747a76;
+}
+
+.pg-menu-card.is-off .pg-menu-discount-badge {
+    background: #d5d9d6;
+    color: #4b514d;
 }
 
 .pg-menu-img {
@@ -688,6 +724,36 @@ body[data-page="customers"] .customer-tier-progress.tier-card-platinum { color: 
 .pg-menu-price-original { color:#87938c; font-size:12px; font-weight:600; text-decoration:line-through; }
 .pg-menu-price-sale { color:#b42318; font-size:16px; font-weight:900; }
 .pg-menu-discount-badge { padding:3px 7px; border-radius:99px; background:#ffeded; color:#b42318; font-size:11px; font-weight:900; }
+.pg-menu-composition { display:-webkit-box; overflow:hidden; margin:1px 0 0; color:var(--text-secondary); font-size:12px; line-height:1.45; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.pg-menu-composition i { margin-right:4px; color:var(--primary-dark); }
+.combo-form-grid { align-items:start; }
+.combo-components-heading { display:grid; gap:4px; }
+.combo-components-heading small { color:var(--text-secondary); }
+.combo-component-tabs { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.combo-component-tabs button { display:flex; min-height:38px; align-items:center; justify-content:center; gap:7px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text-secondary); font:inherit; font-weight:700; cursor:pointer; }
+.combo-component-tabs button.is-active { border-color:var(--primary); background:#eaf7f0; color:var(--primary-dark); }
+.combo-component-tabs button span { display:inline-grid; min-width:20px; height:20px; place-items:center; padding:0 5px; border-radius:99px; background:#eef2ef; color:inherit; font-size:11px; }
+.combo-component-search { min-height:38px; }
+.combo-component-list { display:grid; max-height:360px; gap:12px; overflow:auto; padding:2px; }
+.combo-component-group { display:grid; gap:7px; }
+.combo-component-group[hidden],.combo-component-option[hidden] { display:none; }
+.combo-component-group h4 { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:7px; margin:0; padding:7px 5px; border-bottom:1px solid var(--border); background:#fff; color:var(--text); font-size:13px; }
+.combo-component-group h4 span { display:inline-grid; min-width:20px; height:20px; place-items:center; padding:0 5px; border-radius:99px; background:#e8f7ef; color:var(--primary-dark); font-size:11px; }
+.combo-component-option { display:grid; grid-template-columns:20px minmax(0,1fr) 92px; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--border); border-radius:9px; background:#fff; cursor:pointer; }
+.combo-component-option.is-selected { border-color:#91d3b0; background:#f1faf5; }
+.combo-component-option > input[type="checkbox"] { width:17px; height:17px; accent-color:var(--primary); }
+.combo-component-name,.combo-component-quantity { display:grid; gap:3px; }
+.combo-component-name strong { color:var(--text); font-size:13px; }
+.combo-component-name small,.combo-component-quantity > span { color:var(--text-secondary); font-size:11px; }
+.combo-component-quantity > input { width:100%; min-height:34px; padding:0 7px; border:1px solid var(--border); border-radius:7px; background:#fff; }
+.combo-component-quantity > input:disabled { background:#f1f3f2; color:#9aa39e; }
+.combo-components-empty { padding:20px; border:1px dashed var(--border); border-radius:9px; color:var(--text-secondary); text-align:center; }
+.combo-component-filter-empty { margin:0; padding:14px 8px; color:var(--text-secondary); text-align:center; }
+.combo-original-preview { display:grid; gap:5px; padding:12px; border:1px solid #d6eadf; border-radius:10px; background:#f3faf6; }
+.combo-original-preview > span { color:var(--text-secondary); font-size:12px; }
+.combo-original-preview > strong { color:#65756c; font-size:18px; text-decoration:line-through; }
+.combo-original-preview > small { color:var(--text-secondary); font-size:11px; }
+@media (max-width:600px) { .combo-component-option { grid-template-columns:20px minmax(0,1fr) 78px; gap:7px; padding:8px; } }
 
 .pg-menu-actions {
     display: flex;
@@ -1053,6 +1119,7 @@ body[data-page="menu"] .pg-menu-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
 }
+body[data-page="menu"] .pg-menu-actions.is-single-action { grid-template-columns: minmax(0, 1fr); }
 body[data-page="menu"] .pg-menu-actions .of-btn {
     display: flex;
     align-items: center;
@@ -1265,3 +1332,31 @@ body[data-page="customers"] .customer-voucher-row.is-used { opacity:.65; }
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.profile-page-content { display:grid; gap:16px; }
+.profile-account-overview { display:flex; align-items:center; gap:16px; padding:20px 22px; border:1px solid #dcebe1; border-radius:14px; background:linear-gradient(120deg,#f3fbf6,#f7fbff); box-shadow:0 5px 18px rgba(31,65,47,.05); }
+.profile-account-avatar { display:grid; width:62px; height:62px; flex:0 0 auto; place-items:center; border-radius:50%; background:#dff4e8; color:#087a4c; font-size:25px; font-weight:800; }
+.profile-account-identity { min-width:0; flex:1; }
+.profile-account-identity > span { color:#74857b; font-size:11px; font-weight:800; letter-spacing:.1em; }
+.profile-account-identity h2 { margin:4px 0; color:var(--text); font-size:22px; }
+.profile-account-identity p { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0; color:var(--text-secondary); font-size:14px; }
+.profile-overview-separator { margin:0 3px; color:#a5b2aa; }
+.profile-account-overview > .pg-badge { display:inline-flex; align-items:center; gap:6px; padding:8px 11px; font-size:12px; white-space:nowrap; }
+.profile-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; }
+.profile-settings-card { display:grid; gap:17px; margin:0; padding:20px; }
+.profile-settings-heading { display:flex; align-items:center; gap:11px; }
+.profile-settings-heading h2 { margin:0; color:var(--text); font-size:18px; }
+.profile-settings-heading p { margin:4px 0 0; color:var(--text-secondary); font-size:13px; }
+.profile-settings-icon { display:grid; width:42px; height:42px; flex:0 0 auto; place-items:center; border-radius:12px; background:#e8f7ef; color:#07945d; font-size:19px; }
+.profile-settings-icon.security { background:#edf3ff; color:#4b7fe0; }
+.profile-settings-form { display:grid; gap:13px; }
+.profile-settings-form .pg-field > span { font-size:14px; font-weight:700; }
+.profile-settings-form .pg-input { min-height:42px; font-size:14px; }
+.profile-settings-form .pg-input[readonly] { background:#f5f7f6; color:#748078; }
+.profile-settings-form .of-btn { justify-self:start; min-height:40px; margin-top:2px; font-size:14px; }
+.profile-logout-card { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:17px 20px; border:1px solid #f0d9d9; border-radius:12px; background:#fffafa; }
+.profile-logout-card strong { color:#3b4240; font-size:15px; }
+.profile-logout-card p { margin:4px 0 0; color:var(--text-secondary); font-size:13px; }
+.profile-logout-card .of-btn { min-height:40px; font-size:14px; }
+@media (max-width:900px) { .profile-settings-grid { grid-template-columns:1fr; } }
+@media (max-width:560px) { .profile-account-overview { align-items:flex-start; flex-wrap:wrap; padding:16px; } .profile-account-avatar { width:52px; height:52px; } .profile-account-identity { min-width:calc(100% - 68px); } .profile-account-overview > .pg-badge { margin-left:68px; } .profile-logout-card { align-items:flex-start; flex-direction:column; } }

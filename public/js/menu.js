@@ -23,6 +23,8 @@
     search: '',
     error: '',
     busy: new Set(),
+    canManage: window.OF.auth.getUser()?.role === 'Admin',
+    canToggle: ['Admin', 'Manager'].includes(window.OF.auth.getUser()?.role),
   };
 
   const $ = (id) => document.getElementById(id);
@@ -68,18 +70,22 @@
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    $('addMenuLabel').textContent = state.category === 'Combo' ? 'Tạo combo' : 'Thêm món';
+    $('addMenu').style.display = state.canManage ? '' : 'none';
   }
 
   function filtered() {
     const keyword = util.normalize(state.search);
 
-    return state.items.filter((item) => {
-      const category = item.isCombo ? 'Combo' : normalizeCategory(item.category);
-      if (category !== state.category) return false;
-      if (!keyword) return true;
+    return state.items
+      .filter((item) => {
+        const category = item.isCombo ? 'Combo' : normalizeCategory(item.category);
+        if (category !== state.category) return false;
+        if (!keyword) return true;
 
-      return util.normalize(item.name).includes(keyword);
-    });
+        return util.normalize(item.name).includes(keyword);
+      })
+      .sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable));
   }
 
   function renderStats() {
@@ -111,9 +117,30 @@
     const discountPercent = discountForItem(item);
     const price = Number(item.price) || 0;
     const salePrice = Math.max(0, price - Math.round(price * discountPercent / 100));
-    const priceMarkup = discountPercent
-      ? `<div class="pg-menu-pricing"><span class="pg-menu-price-original">${h(fmt.currency(price))}</span><strong class="pg-menu-price-sale">${h(fmt.currency(salePrice))}</strong><span class="pg-menu-discount-badge">-${discountPercent}%</span></div>`
+    const originalPrice = item.isCombo ? Number(item.originalPrice) || 0 : price;
+    const hasPriceCompare = item.isCombo || discountPercent > 0;
+    const savingsPercent = originalPrice > salePrice && originalPrice > 0
+      ? Math.round((originalPrice - salePrice) * 100 / originalPrice)
+      : 0;
+    const priceMarkup = hasPriceCompare
+      ? `<div class="pg-menu-pricing">
+          <span class="pg-menu-price-original">${item.isCombo ? 'Giá lẻ ' : ''}${h(fmt.currency(originalPrice))}</span>
+          <strong class="pg-menu-price-sale">${item.isCombo ? 'Giá combo ' : ''}${h(fmt.currency(salePrice))}</strong>
+          ${savingsPercent ? `<span class="pg-menu-discount-badge">Tiết kiệm ${savingsPercent}%</span>` : ''}
+        </div>`
       : `<strong class="pg-menu-price">${h(fmt.currency(price))}</strong>`;
+    const composition = item.isCombo && Array.isArray(item.comboItems)
+      ? `<p class="pg-menu-composition"><i class="bi bi-basket2"></i> ${item.comboItems.map((component) => `${h(component.item?.name || 'Món ăn')} × ${Number(component.quantity) || 1}`).join(' · ')}</p>`
+      : '';
+    const toggleButton = `<button type="button" class="of-btn of-btn-sm ${item.isAvailable ? 'of-btn-ghost' : 'of-btn-primary'}" data-action="toggle" data-id="${id}" ${busy}>
+      <i class="bi ${item.isAvailable ? 'bi-slash-circle' : 'bi-arrow-counterclockwise'}"></i>
+      <span>${item.isAvailable ? 'Ngừng bán' : 'Tiếp tục bán'}</span>
+    </button>`;
+    const actions = !item.isAvailable
+      ? state.canToggle ? `<div class="pg-menu-actions is-single-action">${toggleButton}</div>` : ''
+      : state.canManage
+        ? `<div class="pg-menu-actions"><button type="button" class="of-btn of-btn-sm of-btn-ghost" data-action="edit" data-id="${id}" ${busy}><i class="bi bi-pencil"></i><span>Sửa</span></button>${toggleButton}</div>`
+        : state.canToggle ? `<div class="pg-menu-actions is-single-action">${toggleButton}</div>` : '';
 
     return `
       <article class="pg-menu-card ${item.isAvailable ? '' : 'is-off'}">
@@ -129,20 +156,10 @@
         <div class="pg-menu-body">
           <span class="pg-menu-category">${h(item.isCombo ? 'Combo' : normalizeCategory(item.category))}</span>
           <h3>${h(item.name)}</h3>
+          ${composition}
           ${priceMarkup}
 
-          <div class="pg-menu-actions">
-            <button type="button" class="of-btn of-btn-sm of-btn-ghost"
-                    data-action="edit" data-id="${id}" ${busy}>
-              <i class="bi bi-pencil"></i><span>Sửa</span>
-            </button>
-            <button type="button"
-                    class="of-btn of-btn-sm ${item.isAvailable ? 'of-btn-ghost' : 'of-btn-primary'}"
-                    data-action="toggle" data-id="${id}" ${busy}>
-              <i class="bi ${item.isAvailable ? 'bi-slash-circle' : 'bi-arrow-counterclockwise'}"></i>
-              <span>${item.isAvailable ? 'Ngừng bán' : 'Bán lại'}</span>
-            </button>
-          </div>
+          ${actions}
         </div>
       </article>`;
   }
@@ -203,6 +220,24 @@
     }
   }
 
+  function bindImagePreview(form) {
+    const preview = form.querySelector('#menuPreview');
+    if (!preview) return;
+    let objectUrl = '';
+    const setPreview = (src) => {
+      preview.onerror = () => { preview.onerror = null; preview.src = util.PLACEHOLDER_IMG; };
+      preview.src = src;
+    };
+    form.elements.image.addEventListener('change', () => {
+      const file = form.elements.image.files[0];
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (file) { objectUrl = URL.createObjectURL(file); setPreview(objectUrl); }
+    });
+    form.elements.imageUrl.addEventListener('change', () => {
+      if (!form.elements.image.files[0]) setPreview(util.imageSrc(form.elements.imageUrl.value));
+    });
+  }
+
   /* ---------------- Form thêm / sửa món ---------------- */
   function menuForm(item = null) {
     const editing = Boolean(item);
@@ -241,12 +276,6 @@
                 </label>
               </div>
             </div>
-
-            <label class="pg-switch">
-              <input type="checkbox" name="isCombo" ${item?.isCombo ? 'checked' : ''}>
-              <span class="pg-switch-track"></span>
-              <span>Đây là combo</span>
-            </label>
 
             <label class="pg-switch">
               <input type="checkbox" name="isAvailable" ${!item || item.isAvailable ? 'checked' : ''}>
@@ -313,8 +342,7 @@
 
         if (duplicate) throw new Error(`Món "${name}" đã tồn tại trong thực đơn.`);
 
-        const isCombo = form.elements.isCombo.checked;
-        const body = { name, price, category, isAvailable, isCombo };
+        const body = { name, price, category, isAvailable, isCombo: false };
 
         if (editing) body.imageUrl = imageUrl;
         else if (imageUrl) body.imageUrl = imageUrl;
@@ -346,41 +374,160 @@
       },
     });
 
-    // Xem trước ảnh khi chọn file hoặc dán link
     const form = modal.body.querySelector('form');
-    const preview = form.querySelector('#menuPreview');
-    let objectUrl = '';
+    bindImagePreview(form);
+  }
 
-    const setPreview = (src) => {
-      preview.onerror = () => {
-        preview.onerror = null;
-        preview.src = util.PLACEHOLDER_IMG;
-      };
-      preview.src = src;
+  function comboForm(item = null) {
+    const editing = Boolean(item);
+    const selectedComponents = new Map((item?.comboItems || []).map((component) => [
+      component.menuItemId,
+      Number(component.quantity) || 1,
+    ]));
+    const options = state.items.filter((candidate) =>
+      !candidate.isCombo && (candidate.isAvailable || selectedComponents.has(candidate.id)),
+    );
+    const renderComponent = (candidate) => {
+      const selected = selectedComponents.has(candidate.id);
+      return `<label class="combo-component-option ${selected ? 'is-selected' : ''}">
+        <input type="checkbox" name="comboItemId" value="${h(candidate.id)}" ${selected ? 'checked' : ''}>
+        <span class="combo-component-name"><strong>${h(candidate.name)}</strong><small>${h(fmt.currency(candidate.price))} mỗi món${candidate.isAvailable ? '' : ' · Ngừng bán'}</small></span>
+        <span class="combo-component-quantity"><span>Số lượng</span><input type="number" name="quantity_${h(candidate.id)}" min="1" step="1" value="${selectedComponents.get(candidate.id) || 1}" ${selected ? '' : 'disabled'}></span>
+      </label>`;
     };
-
-    form.elements.image.addEventListener('change', () => {
-      const file = form.elements.image.files[0];
-
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-
-      if (file) {
-        objectUrl = URL.createObjectURL(file);
-        setPreview(objectUrl);
-      }
+    const componentGroups = ['Món ăn', 'Đồ uống'].map((category) => {
+      const groupedItems = options.filter((candidate) => normalizeCategory(candidate.category) === category);
+      return `<section class="combo-component-group" data-combo-group="${category}" ${category === 'Đồ uống' ? 'hidden' : ''}>
+        <h4>${category}<span>${groupedItems.length}</span></h4>
+        ${groupedItems.length ? groupedItems.map(renderComponent).join('') : '<p class="combo-component-filter-empty">Chưa có món thuộc nhóm này.</p>'}
+      </section>`;
+    }).join('');
+    const componentList = options.length ? componentGroups : '<div class="combo-components-empty">Hãy tạo món ăn hoặc đồ uống trước khi tạo combo.</div>';
+    const foodCount = options.filter((candidate) => normalizeCategory(candidate.category) === 'Món ăn').length;
+    const drinkCount = options.filter((candidate) => normalizeCategory(candidate.category) === 'Đồ uống').length;
+    const modal = formModal({
+      title: editing ? 'Sửa combo' : 'Tạo combo mới',
+      size: 'lg',
+      submitText: editing ? 'Lưu combo' : 'Tạo combo',
+      html: `<div class="pg-form-grid combo-form-grid">
+        <div class="pg-form" style="gap:14px">
+          <label class="pg-field"><span>Tên combo *</span><input class="pg-input" name="name" maxlength="150" value="${h(item?.name || '')}" required></label>
+          <label class="pg-field"><span>Giá combo (VNĐ) *</span><input class="pg-input" name="price" type="number" min="0" step="500" value="${item ? Number(item.price) : ''}" required></label>
+          <label class="pg-switch"><input type="checkbox" name="isAvailable" ${!item || item.isAvailable ? 'checked' : ''}><span class="pg-switch-track"></span><span>Đang bán</span></label>
+          <div class="combo-original-preview"><span>Tổng giá các món lẻ</span><strong id="comboOriginalPreview">0 ₫</strong><small>Giá combo nhập ở trên sẽ hiển thị cạnh tổng giá này.</small></div>
+        </div>
+        <div class="pg-form" style="gap:9px">
+          <div class="combo-components-heading"><strong>Chọn món có sẵn</strong><small>Chọn món và điều chỉnh số lượng trong combo.</small></div>
+          <div class="combo-component-tabs" role="tablist" aria-label="Lọc nhóm món trong combo">
+            <button type="button" class="is-active" role="tab" aria-selected="true" data-combo-category="Món ăn">Món ăn <span>${foodCount}</span></button>
+            <button type="button" role="tab" aria-selected="false" data-combo-category="Đồ uống">Đồ uống <span>${drinkCount}</span></button>
+          </div>
+          <input class="pg-input combo-component-search" type="search" id="comboComponentSearch" placeholder="Tìm món theo tên..." aria-label="Tìm món trong nhóm đang chọn">
+          <div class="combo-component-list" id="comboComponentList">${componentList}</div>
+          <img class="pg-image-preview" id="menuPreview" src="${h(util.imageSrc(item?.imageUrl))}" alt="Xem trước ảnh combo">
+          <label class="pg-field"><span>Tải ảnh combo (không bắt buộc)</span><input class="pg-input" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+          <label class="pg-field"><span>Hoặc link ảnh</span><input class="pg-input" name="imageUrl" maxlength="2048" placeholder="https://..." value="${h(item?.imageUrl || '')}"></label>
+        </div>
+      </div>`,
+      async onSubmit(form) {
+        const data = new FormData(form);
+        const name = String(data.get('name') || '').trim();
+        const priceValue = data.get('price');
+        const price = Number(priceValue);
+        const imageUrl = String(data.get('imageUrl') || '').trim();
+        const file = data.get('image');
+        const componentIds = data.getAll('comboItemId').map(String);
+        const comboItems = componentIds.map((menuItemId) => ({
+          menuItemId,
+          quantity: Number(form.elements[`quantity_${menuItemId}`].value),
+        }));
+        if (!name) throw new Error('Vui lòng nhập tên combo.');
+        if (priceValue === '' || !Number.isFinite(price) || price < 0) throw new Error('Giá combo phải là số không âm.');
+        if (!comboItems.length) throw new Error('Hãy chọn ít nhất một món cho combo.');
+        if (comboItems.some((component) => !Number.isInteger(component.quantity) || component.quantity < 1)) throw new Error('Số lượng mỗi món phải từ 1 trở lên.');
+        if (imageUrl && !/^https?:\/\/|^\//i.test(imageUrl)) throw new Error('Link ảnh phải bắt đầu bằng http://, https:// hoặc /.');
+        if (file && file.size > 0 && !IMAGE_TYPES.includes(file.type)) throw new Error('Chỉ chấp nhận ảnh JPEG, PNG, WebP hoặc GIF.');
+        if (file && file.size > MAX_IMAGE_SIZE) throw new Error('Ảnh vượt quá 5MB.');
+        const duplicate = state.items.some((candidate) => candidate.id !== item?.id && candidate.name.trim().toLowerCase() === name.toLowerCase());
+        if (duplicate) throw new Error(`Tên "${name}" đã có trong thực đơn.`);
+        const body = { name, price, category: 'Món ăn', isCombo: true, isAvailable: form.elements.isAvailable.checked, comboItems };
+        if (editing || imageUrl) body.imageUrl = imageUrl;
+        const saved = editing
+          ? await http.patch(`/menu/${encodeURIComponent(item.id)}`, body)
+          : await http.post('/menu', body);
+        if (file && file.size > 0) {
+          const upload = new FormData();
+          upload.append('image', file);
+          try { await http.upload(`/menu/${encodeURIComponent(saved.id)}/image`, upload); }
+          catch (error) { await load({ silent: true }); ui.toast(`Đã lưu combo nhưng tải ảnh lỗi: ${error.message}`, 'warning', 6000); return; }
+        }
+        ui.toast(editing ? `Đã cập nhật combo "${name}".` : `Đã tạo combo "${name}".`);
+        state.category = 'Combo';
+        await load({ silent: true });
+      },
     });
-
-    form.elements.imageUrl.addEventListener('change', () => {
-      if (!form.elements.image.files[0]) {
-        setPreview(util.imageSrc(form.elements.imageUrl.value));
-      }
+    const form = modal.body.querySelector('form');
+    bindImagePreview(form);
+    const componentTabs = form.querySelectorAll('[data-combo-category]');
+    componentTabs.forEach((tab) => tab.addEventListener('click', () => {
+      const category = tab.dataset.comboCategory;
+      componentTabs.forEach((candidate) => {
+        const active = candidate === tab;
+        candidate.classList.toggle('is-active', active);
+        candidate.setAttribute('aria-selected', String(active));
+      });
+      form.querySelectorAll('.combo-component-group').forEach((group) => {
+        group.hidden = group.dataset.comboGroup !== category;
+      });
+      filterComboComponents();
+    }));
+    form.querySelector('#comboComponentSearch').addEventListener('input', filterComboComponents);
+    const updateOriginalPreview = () => {
+      const total = [...form.querySelectorAll('input[name="comboItemId"]:checked')].reduce((sum, checkbox) => {
+        const quantity = Number(form.elements[`quantity_${checkbox.value}`].value) || 0;
+        return sum + (Number(checkbox.closest('.combo-component-option').dataset.price) || 0) * quantity;
+      }, 0);
+      $('comboOriginalPreview').textContent = fmt.currency(total);
+    };
+    form.querySelectorAll('.combo-component-option').forEach((option) => {
+      const checkbox = option.querySelector('input[name="comboItemId"]');
+      const quantity = option.querySelector('input[type="number"]');
+      option.dataset.price = String(Number(state.items.find((candidate) => candidate.id === checkbox.value)?.price) || 0);
+      checkbox.addEventListener('change', () => {
+        quantity.disabled = !checkbox.checked;
+        option.classList.toggle('is-selected', checkbox.checked);
+        updateOriginalPreview();
+      });
+      quantity.addEventListener('input', updateOriginalPreview);
     });
+    updateOriginalPreview();
+
+    function filterComboComponents() {
+      const activeCategory = form.querySelector('[data-combo-category].is-active')?.dataset.comboCategory;
+      const keyword = util.normalize(form.querySelector('#comboComponentSearch').value);
+      form.querySelectorAll('.combo-component-group').forEach((group) => {
+        let visibleCount = 0;
+        group.querySelectorAll('.combo-component-option').forEach((option) => {
+          const matches = group.dataset.comboGroup === activeCategory
+            && (!keyword || util.normalize(option.querySelector('.combo-component-name strong').textContent).includes(keyword));
+          option.hidden = !matches;
+          if (matches) visibleCount += 1;
+        });
+        const empty = group.querySelector('.combo-component-filter-empty');
+        if (group.dataset.comboGroup === activeCategory && visibleCount === 0) {
+          if (!empty) group.insertAdjacentHTML('beforeend', '<p class="combo-component-filter-empty">Không tìm thấy món phù hợp.</p>');
+        } else if (empty) empty.remove();
+      });
+    }
   }
 
   /* ---------------- Sự kiện ---------------- */
   function bind() {
     $('refreshButton').addEventListener('click', () => load());
-    $('addMenu').addEventListener('click', () => menuForm());
+    $('addMenu').addEventListener('click', () => {
+      if (!state.canManage) return;
+      state.category === 'Combo' ? comboForm() : menuForm();
+    });
 
     $('menuCategoryTabs').addEventListener('click', (event) => {
       const button = event.target.closest('[data-menu-category]');
@@ -396,12 +543,14 @@
 
       const { action, id } = button.dataset;
 
+      if ((!state.canManage && action === 'edit') || (!state.canToggle && action === 'toggle')) return;
+
       if (action === 'reload') return load();
 
       const item = state.items.find((m) => m.id === id);
       if (!item) return;
 
-      if (action === 'edit') menuForm(item);
+      if (action === 'edit') item.isCombo ? comboForm(item) : menuForm(item);
       if (action === 'toggle') toggle(item);
     });
 

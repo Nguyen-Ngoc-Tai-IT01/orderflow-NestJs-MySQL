@@ -14,6 +14,7 @@
     items: [],
     promotions: [],
     cart: new Map(),
+    cartNotes: new Map(),
     category: 'FOOD',
     customerName: '',
     customerPhone: '',
@@ -253,6 +254,7 @@
       customerName: state.customerName,
       customerPhone: state.customerPhone,
       cart: [...state.cart.entries()],
+      cartNotes: [...state.cartNotes.entries()],
       category: state.category,
       paymentMethod: state.paymentMethod,
       promotionCode: state.promotionCode,
@@ -358,7 +360,7 @@
     const grid = $('menuGrid');
     const list = categoryItems();
     if (!list.length) {
-      grid.innerHTML = `<p class="checkout-cart-empty">${state.category === 'COMBO' ? 'Chưa có combo. Đánh dấu món là combo trong trang Thực đơn để hiển thị tại đây.' : 'Chưa có món nào thuộc loại này.'}</p>`;
+      grid.innerHTML = `<p class="checkout-cart-empty">${state.category === 'COMBO' ? 'Chưa có combo. Tạo combo trong trang Thực đơn để hiển thị tại đây.' : 'Chưa có món nào thuộc loại này.'}</p>`;
       return;
     }
 
@@ -367,13 +369,19 @@
       const percent = discountForItem(item);
       const price = Number(item.price) || 0;
       const finalPrice = discountedPrice(item);
+      const originalPrice = item.isCombo ? Number(item.originalPrice) || 0 : price;
+      const priceMarkup = item.isCombo
+        ? `<span class="checkout-menu-prices"><s>${h(fmt.currency(originalPrice))}</s><strong>${h(fmt.currency(finalPrice))}</strong></span><small class="checkout-menu-composition">${(item.comboItems || []).map((part) => `${h(part.item?.name || 'Món ăn')} × ${Number(part.quantity) || 1}`).join(' · ')}</small>`
+        : percent
+          ? `<span class="checkout-menu-prices"><s>${h(fmt.currency(price))}</s><strong>${h(fmt.currency(finalPrice))}</strong></span>`
+          : `<span>${h(fmt.currency(price))}</span>`;
       return `
         <article class="checkout-menu-card">
           ${percent ? `<span class="checkout-menu-discount">-${percent}%</span>` : ''}
           ${image ? `<img src="${h(image)}" alt="${h(item.name)}" onerror="this.hidden=true">` : '<div class="checkout-menu-placeholder"><i class="bi bi-egg-fried"></i></div>'}
           <div class="checkout-menu-info">
             <strong>${h(item.name)}</strong>
-            ${percent ? `<span class="checkout-menu-prices"><s>${h(fmt.currency(price))}</s><strong>${h(fmt.currency(finalPrice))}</strong></span>` : `<span>${h(fmt.currency(price))}</span>`}
+            ${priceMarkup}
           </div>
           <div class="checkout-menu-add">
             <button type="button" data-add-item="${h(item.id)}"><i class="bi bi-plus-lg"></i> Thêm</button>
@@ -391,7 +399,8 @@
     $('cartItems').innerHTML = selected.length
       ? selected.map(({ item, quantity }) => `
           <div class="checkout-cart-row">
-            <div><strong>${h(item.name)}</strong>
+            <div class="checkout-cart-item-info"><strong>${h(item.name)}</strong>
+              <input type="text" class="checkout-cart-note" data-cart-note="${h(item.id)}" maxlength="255" value="${h(state.cartNotes.get(item.id) || '')}" placeholder="Ghi chú cho món (không bắt buộc)" aria-label="Ghi chú cho ${h(item.name)}">
               <div class="checkout-cart-controls">
                 <button type="button" data-cart="minus" data-id="${h(item.id)}" aria-label="Giảm">−</button>
                 <span>${quantity}</span>
@@ -483,7 +492,11 @@
   }
 
   async function createDraftOrder() {
-    const selected = [...state.cart.entries()].map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
+    const selected = [...state.cart.entries()].map(([menuItemId, quantity]) => ({
+      menuItemId,
+      quantity,
+      ...(state.cartNotes.get(menuItemId)?.trim() ? { note: state.cartNotes.get(menuItemId).trim() } : {}),
+    }));
     const selectedMember = state.member && state.memberSelected ? state.member : null;
     return http.post('/orders', {
       orderType,
@@ -533,7 +546,7 @@
         paymentMethod: state.paymentMethod,
       });
       try { sessionStorage.setItem('orderflow_payment_success', order.code); } catch { /* browser storage may be disabled */ }
-      window.location.assign('/#orderSection');
+      window.location.assign(`/receipt.html?orderId=${encodeURIComponent(order.id)}`);
     } catch (error) {
       ui.toast(error.message || 'Chưa thể xác nhận thanh toán.', 'error');
       button.disabled = false;
@@ -573,7 +586,9 @@
 
   async function resumeOrder(id) {
     const order = await http.get(`/orders/${encodeURIComponent(id)}`);
-    if (order.paymentStatus === 'PAID') return window.location.assign('/#orderSection');
+    if (order.paymentStatus === 'PAID') {
+      return window.location.assign(`/receipt.html?orderId=${encodeURIComponent(order.id)}`);
+    }
     orderType = order.orderType;
     tableNumber = order.tableNumber;
     state.promotionCode = order.voucherCode || '';
@@ -681,6 +696,7 @@
         state.customerName = returnedMemberDraft.customerName || '';
         state.customerPhone = returnedMemberDraft.customerPhone || '';
         state.cart = new Map(Array.isArray(returnedMemberDraft.cart) ? returnedMemberDraft.cart : []);
+        state.cartNotes = new Map(Array.isArray(returnedMemberDraft.cartNotes) ? returnedMemberDraft.cartNotes : []);
         state.category = returnedMemberDraft.category || 'FOOD';
         state.paymentMethod = returnedMemberDraft.paymentMethod || '';
         state.promotionCode = returnedMemberDraft.promotionCode || '';
@@ -766,8 +782,16 @@
       const current = state.cart.get(button.dataset.id) || 0;
       const next = current + (button.dataset.cart === 'plus' ? 1 : -1);
       if (next > 0) state.cart.set(button.dataset.id, next);
-      else state.cart.delete(button.dataset.id);
+      else {
+        state.cart.delete(button.dataset.id);
+        state.cartNotes.delete(button.dataset.id);
+      }
       renderCart();
+    });
+    $('cartItems').addEventListener('input', (event) => {
+      const input = event.target.closest('[data-cart-note]');
+      if (!input) return;
+      state.cartNotes.set(input.dataset.cartNote, input.value.slice(0, 255));
     });
     $('continuePayment').addEventListener('click', () => {
       $('paymentTotal').textContent = fmt.currency(renderCart());

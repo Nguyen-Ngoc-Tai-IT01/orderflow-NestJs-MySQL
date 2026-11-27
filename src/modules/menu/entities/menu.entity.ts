@@ -3,10 +3,13 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../common/transformers';
+import type { Relation } from 'typeorm';
+import { MenuComboItem } from './menu-combo-item.entity';
 
 @Entity('menu_items')
 export class MenuItem {
@@ -37,6 +40,9 @@ export class MenuItem {
 
   @Column({ name: 'is_combo', default: false })
   isCombo!: boolean;
+
+  @OneToMany(() => MenuComboItem, (component) => component.combo)
+  comboItems?: Relation<MenuComboItem[]>;
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const { fmt, ui, http, util, formModal, reservationModal } = window.OF;
+  const { fmt, ui, http, util, formModal } = window.OF;
   const h = fmt.escapeHTML;
 
   const STATUS_LABEL = {
@@ -37,6 +37,7 @@
     search: '',
     error: '',
     busy: new Set(),
+    canManageTables: window.OF.auth.getUser()?.role === 'Admin',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -120,7 +121,6 @@
 
     if (tableStatus === 'AVAILABLE') {
       main.push(btn('create-order', 'Tạo đơn', 'bi-receipt', 'of-btn-primary'));
-      main.push(btn('reserve', 'Đặt bàn', 'bi-calendar-plus'));
     } else if (tableStatus === 'RESERVED') {
       main.push(btn('create-order', 'Nhận khách & tạo đơn', 'bi-receipt', 'of-btn-primary'));
       main.push(btn('cancel-reservation', 'Hủy đặt', 'bi-calendar-x'));
@@ -141,18 +141,17 @@
     }
 
     const canDelete = tableStatus !== 'OCCUPIED';
+    const managementActions = state.canManageTables ? `
+      <div class="pg-table-actions" style="justify-content:flex-end">
+        ${icon('edit', 'Sửa bàn', 'bi-pencil')}
+        ${canDelete
+          ? icon('delete', 'Xóa bàn', 'bi-trash', 'danger')
+          : `<button type="button" class="pg-icon-btn" disabled title="Không thể xóa bàn đang phục vụ"><i class="bi bi-trash"></i></button>`}
+      </div>` : '';
 
     return `
       <div class="pg-table-actions">${main.join('')}</div>
-      <div class="pg-table-actions" style="justify-content:flex-end">
-        ${icon('edit', 'Sửa bàn', 'bi-pencil')}
-        ${
-          canDelete
-            ? icon('delete', 'Xóa bàn', 'bi-trash', 'danger')
-            : `<button type="button" class="pg-icon-btn" disabled
-                       title="Không thể xóa bàn đang phục vụ"><i class="bi bi-trash"></i></button>`
-        }
-      </div>`;
+      ${managementActions}`;
   }
 
   function activeOrderForTable(table) {
@@ -214,7 +213,7 @@
   function renderTakeawayOrders() {
     const grid = $('takeawayGrid');
     const orders = state.orders.filter((order) =>
-      order.orderType === 'Takeaway' && String(order.status).toUpperCase() !== 'CANCELLED',
+      order.orderType === 'Takeaway' && !['SERVED', 'CANCELLED'].includes(String(order.status).toUpperCase()),
     );
 
     if (state.ordersError) {
@@ -229,12 +228,11 @@
 
     grid.innerHTML = orders.map((order) => {
       const status = String(order.status).toUpperCase();
-      const completed = status === 'SERVED';
       return `
-        <article class="pg-takeaway-card ${completed ? 'is-completed' : 'is-active'}">
+        <article class="pg-takeaway-card is-active">
           <div class="pg-takeaway-top">
             <strong title="${h(order.code)}">${h(displayOrderCode(order.code))}</strong>
-            <span class="pg-badge pg-badge-${completed ? 'success' : 'warning'}">${h(ORDER_STATUS_LABEL[status] || status)}</span>
+            <span class="pg-badge pg-badge-warning">${h(ORDER_STATUS_LABEL[status] || status)}</span>
           </div>
           <div class="pg-takeaway-meta"><i class="bi bi-bag"></i> Mang về · ${h(order.customerName || 'Khách lẻ')}</div>
           <div class="pg-takeaway-total"><span>Tổng tiền</span><strong>${h(fmt.currency(order.totalAmount))}</strong></div>
@@ -454,7 +452,10 @@
     });
 
     $('refreshButton').addEventListener('click', () => load());
-    $('addTable').addEventListener('click', () => tableForm());
+    $('addTable').style.display = state.canManageTables ? '' : 'none';
+    $('addTable').addEventListener('click', () => {
+      if (state.canManageTables) tableForm();
+    });
     $('createTakeawayOrder').addEventListener('click', () => {
       window.location.href = '/order-create.html?orderType=Takeaway';
     });
@@ -473,13 +474,10 @@
 
       if (action === 'create-order') createTableOrder(table);
       if (action === 'free') freeTable(table);
-      if (action === 'edit') tableForm(table);
-      if (action === 'delete') deleteTable(table);
+      if (state.canManageTables && action === 'edit') tableForm(table);
+      if (state.canManageTables && action === 'delete') deleteTable(table);
       if (action === 'cancel-reservation') cancelReservation(table);
 
-      if (action === 'reserve') {
-        reservationModal({ table, onSaved: () => load({ silent: true }) });
-      }
     });
 
     $('takeawayGrid').addEventListener('click', (event) => {

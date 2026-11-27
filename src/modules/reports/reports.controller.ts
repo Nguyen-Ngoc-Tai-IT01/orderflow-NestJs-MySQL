@@ -1,12 +1,16 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Role } from '../../common/enums/role.enum';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { ReportQueryDto } from './dto/report-query.dto';
 import { RevenueQueryDto } from './dto/revenue-query.dto';
 import { TopItemsQueryDto } from './dto/top-items-query.dto';
 import { ReportsService } from './reports.service';
 
 @Controller('reports')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN, Role.MANAGER)
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 

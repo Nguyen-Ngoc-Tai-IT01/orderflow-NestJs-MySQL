@@ -5,6 +5,7 @@
   const h = fmt.escapeHTML;
   const TYPE_LABEL = { MENU_DISCOUNT: 'Giảm giá món', POINT_REDEMPTION: 'Đổi điểm lấy mã', ORDER_GIFT: 'Quà theo hóa đơn' };
   const STATE_LABEL = { ACTIVE: 'Đang áp dụng', UPCOMING: 'Sắp diễn ra', ENDED: 'Đã kết thúc', PAUSED: 'Đã tạm dừng' };
+  const canManagePromotions = window.OF.auth.getUser()?.role === 'Admin';
   const state = { promotions: [], filter: 'ALL' };
   const $ = (id) => document.getElementById(id);
 
@@ -27,7 +28,7 @@
         <div class="promo-card-top"><span class="promo-card-icon"><i class="bi ${{ MENU_DISCOUNT: 'bi-percent', POINT_REDEMPTION: 'bi-ticket-perforated', ORDER_GIFT: 'bi-gift' }[promo.type]}"></i></span><span class="promo-state state-${promo.state.toLowerCase()}">${STATE_LABEL[promo.state]}</span></div>
         <div class="promo-card-body"><span class="promo-type-label">${TYPE_LABEL[promo.type]}</span><h3>${h(promo.name)}</h3>${promo.description ? `<p>${h(promo.description)}</p>` : ''}<div class="promo-offer">${describe(promo)}</div></div>
         <div class="promo-dates"><span><i class="bi bi-calendar-event"></i> ${h(fmt.dateTime(promo.startAt))}</span><i class="bi bi-arrow-right"></i><span>${h(fmt.dateTime(promo.endAt))}</span></div>
-        <div class="promo-card-actions"><button type="button" data-action="toggle" data-id="${h(promo.id)}"><i class="bi ${promo.isActive ? 'bi-pause-circle' : 'bi-play-circle'}"></i> ${promo.isActive ? 'Tạm dừng' : 'Bật lại'}</button><button type="button" data-action="edit" data-id="${h(promo.id)}"><i class="bi bi-pencil"></i> Sửa</button><button type="button" class="danger" data-action="delete" data-id="${h(promo.id)}" aria-label="Xóa chương trình"><i class="bi bi-trash"></i></button></div>
+        ${canManagePromotions ? `<div class="promo-card-actions"><button type="button" data-action="toggle" data-id="${h(promo.id)}"><i class="bi ${promo.isActive ? 'bi-pause-circle' : 'bi-play-circle'}"></i> ${promo.isActive ? 'Tạm dừng' : 'Bật lại'}</button><button type="button" data-action="edit" data-id="${h(promo.id)}"><i class="bi bi-pencil"></i> Sửa</button><button type="button" class="danger" data-action="delete" data-id="${h(promo.id)}" aria-label="Xóa chương trình"><i class="bi bi-trash"></i></button></div>` : ''}
       </article>`).join('') : `<div class="promo-empty"><i class="bi bi-ticket-perforated"></i><strong>Chưa có chương trình khuyến mãi</strong><span>Tạo ưu đãi đầu tiên để bắt đầu thu hút khách.</span></div>`;
   }
 
@@ -75,7 +76,10 @@
     }
   }
 
-  $('addPromotion').addEventListener('click', () => openForm());
+  $('addPromotion').style.display = canManagePromotions ? '' : 'none';
+  $('addPromotion').addEventListener('click', () => {
+    if (canManagePromotions) openForm();
+  });
   $('refreshPromotions').addEventListener('click', load);
   $('promotionFilters').addEventListener('click', (event) => {
     const button = event.target.closest('[data-filter]');
@@ -85,6 +89,7 @@
     render();
   });
   $('promotionGrid').addEventListener('click', async (event) => {
+    if (!canManagePromotions) return;
     const button = event.target.closest('[data-action]');
     if (!button) return;
     const promotion = state.promotions.find((item) => item.id === button.dataset.id);

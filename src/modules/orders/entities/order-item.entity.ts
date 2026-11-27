@@ -50,4 +50,7 @@ export class OrderItem {
   // Lưu ảnh tại thời điểm tạo đơn
   @Column({ name: 'image_url', nullable: true })
   imageUrl?: string;
+
+  // Thành phần combo được bổ sung khi đọc danh sách đơn, không lưu lặp trong order_items.
+  comboComponents?: Array<{ name: string; quantity: number }>;
 }

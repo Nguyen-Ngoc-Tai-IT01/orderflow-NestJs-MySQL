@@ -545,9 +545,23 @@
     { key: 'promotions', href: '/promotions.html', icon: 'bi-ticket-perforated', label: 'Khuyến mãi' },
     { key: 'settings', href: '/settings.html', icon: 'bi-gear', label: 'Cài đặt' },
   ];
+  const EMPLOYEE_PAGE_KEYS = new Set(['orders', 'tables', 'menu', 'customers', 'profile']);
+  const MANAGER_PAGE_KEYS = new Set(['orders', 'tables', 'menu', 'customers', 'staff', 'reports', 'promotions', 'profile']);
+  const isEmployee = () => OF.auth.getUser()?.role === 'Employee';
+  const isManager = () => OF.auth.getUser()?.role === 'Manager';
 
   function sidebarHTML(activeKey) {
-    const items = NAV.map((item) => {
+    const user = OF.auth.getUser();
+    const employee = isEmployee();
+    const manager = isManager();
+    const navigation = employee
+      ? [NAV[0], ...NAV.filter((item) => item.key && EMPLOYEE_PAGE_KEYS.has(item.key))]
+      : manager
+        ? NAV.filter((item, index) => item.section
+          ? index === 0 || (item.spaced && [...MANAGER_PAGE_KEYS].some((key) => NAV.slice(index + 1).some((entry) => entry.key === key)))
+          : MANAGER_PAGE_KEYS.has(item.key))
+        : NAV;
+    const items = navigation.map((item) => {
       if (item.section) {
         return `<p class="nav-heading ${item.spaced ? 'nav-heading-spaced' : ''}">${h(item.section)}</p>`;
       }
@@ -573,13 +587,14 @@
         <nav class="sidebar-nav">${items}</nav>
 
         <div class="sidebar-bottom">
-          <div class="profile">
-            <div class="profile-avatar">A</div>
+          <a class="profile profile-link" href="/profile.html" aria-label="Mở trang cá nhân">
+            <div class="profile-avatar">${h((user?.username || 'A').slice(0, 1).toUpperCase())}</div>
             <div class="profile-info">
-              <strong>Quản trị viên</strong>
-              <span>Quản lý bảng điều khiển</span>
+              <strong>${employee || manager ? h(user?.username || (employee ? 'Nhân viên' : 'Quản lý')) : 'Quản trị viên'}</strong>
+              <span>${employee ? 'Nhân viên' : manager ? 'Quản lý' : 'Quản lý bảng điều khiển'}</span>
             </div>
-          </div>
+            <span class="profile-more" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
+          </a>
         </div>
       </aside>`;
   }
@@ -662,6 +677,18 @@
     }
   }
 
+  async function loadSidebarProfile() {
+    try {
+      const profile = await http.get('/auth/profile');
+      const name = document.querySelector('.profile-info strong');
+      const avatar = document.querySelector('.profile-avatar');
+      if (name) name.textContent = profile.fullName || profile.username || name.textContent;
+      if (avatar) avatar.textContent = (profile.fullName || profile.username || 'A').trim().slice(0, 1).toLocaleUpperCase('vi');
+    } catch {
+      // Keep the JWT username fallback if the profile request is unavailable.
+    }
+  }
+
   function renderShell() {
     const body = document.body;
     const app = document.querySelector('.app-container');
@@ -670,6 +697,11 @@
     if (!app || !slot) return;
 
     const key = body.dataset.page || '';
+
+    if ((isEmployee() && !EMPLOYEE_PAGE_KEYS.has(key)) || (isManager() && !MANAGER_PAGE_KEYS.has(key))) {
+      location.replace('/#orderSection');
+      return;
+    }
 
     app.insertAdjacentHTML('afterbegin', sidebarHTML(key));
 
@@ -695,6 +727,7 @@
     }
 
     loadPendingBadge();
+    loadSidebarProfile();
   }
 
   renderShell();

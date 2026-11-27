@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f8f5">
+  <title>Thực đơn · OrderFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/customer-menu.css?v=customer-menu-columns-list-20261127">
+</head>
+<body>
+  <header class="customer-header">
+    <a class="brand" href="/customer-menu.html" aria-label="OrderFlow - Thực đơn">
+      <span class="brand-icon"><i class="bi bi-shop"></i></span>
+      <span><strong>OrderFlow</strong><small>Thực đơn nhà hàng</small></span>
+    </a>
+    <span class="header-note"><i class="bi bi-stars"></i> Chọn món bạn yêu thích</span>
+  </header>
+
+  <main class="customer-main">
+    <section class="menu-intro">
+      <div>
+        <span class="eyebrow">THỰC ĐƠN HÔM NAY</span>
+        <h1>Món ngon dành cho bạn</h1>
+        <p>Khám phá các món ăn, đồ uống và combo đang phục vụ.</p>
+      </div>
+      <label class="menu-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" id="menuSearch" placeholder="Tìm món bạn thích..." autocomplete="off" aria-label="Tìm món trong thực đơn">
+      </label>
+    </section>
+
+    <section class="menu-panel" aria-label="Danh sách thực đơn">
+      <nav class="menu-tabs" role="tablist" aria-label="Danh mục thực đơn">
+        <button type="button" class="is-active" data-category="FOOD" role="tab" aria-selected="true"><i class="bi bi-egg-fried"></i> Món ăn <span data-count="FOOD">0</span></button>
+        <button type="button" data-category="DRINK" role="tab" aria-selected="false"><i class="bi bi-cup-hot"></i> Đồ uống <span data-count="DRINK">0</span></button>
+        <button type="button" data-category="COMBO" role="tab" aria-selected="false"><i class="bi bi-box2-heart"></i> Combo <span data-count="COMBO">0</span></button>
+      </nav>
+      <div id="menuStatus" class="menu-status" role="status">Đang tải thực đơn...</div>
+      <div id="menuGrid" class="menu-grid" aria-live="polite"></div>
+    </section>
+    <footer class="customer-footer">Vui lòng liên hệ nhân viên để gọi món. <span>© 2026 OrderFlow</span></footer>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/customer-menu.js?v=customer-menu-20261127"></script>
+</body>
+</html>
