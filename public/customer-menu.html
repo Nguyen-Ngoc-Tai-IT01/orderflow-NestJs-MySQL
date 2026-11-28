@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f8f5">
+  <meta name="theme-color" content="#f6f5f0">
   <title>Thực đơn · OrderFlow</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/css/customer-menu.css?v=customer-menu-columns-list-20261127">
+  <link rel="stylesheet" href="/css/customer-menu.css?v=customer-menu-payment-thanks-v3-20261128">
 </head>
 <body>
   <header class="customer-header">
@@ -17,15 +17,15 @@
       <span class="brand-icon"><i class="bi bi-shop"></i></span>
       <span><strong>OrderFlow</strong><small>Thực đơn nhà hàng</small></span>
     </a>
-    <span class="header-note"><i class="bi bi-stars"></i> Chọn món bạn yêu thích</span>
+    <span class="header-note"><i class="bi bi-stars"></i> Hương vị cho mọi khoảnh khắc</span>
   </header>
 
   <main class="customer-main">
     <section class="menu-intro">
       <div>
-        <span class="eyebrow">THỰC ĐƠN HÔM NAY</span>
-        <h1>Món ngon dành cho bạn</h1>
-        <p>Khám phá các món ăn, đồ uống và combo đang phục vụ.</p>
+        <span class="eyebrow"><i class="bi bi-stars"></i> ORDERFLOW · THỰC ĐƠN</span>
+        <h1>Chọn món ngon,<br><em>thưởng thức trọn vị.</em></h1>
+        <p>Khám phá món chính, món ngọt, đồ uống và combo của nhà hàng.</p>
       </div>
       <label class="menu-search">
         <i class="bi bi-search" aria-hidden="true"></i>
@@ -34,18 +34,55 @@
     </section>
 
     <section class="menu-panel" aria-label="Danh sách thực đơn">
-      <nav class="menu-tabs" role="tablist" aria-label="Danh mục thực đơn">
-        <button type="button" class="is-active" data-category="FOOD" role="tab" aria-selected="true"><i class="bi bi-egg-fried"></i> Món ăn <span data-count="FOOD">0</span></button>
-        <button type="button" data-category="DRINK" role="tab" aria-selected="false"><i class="bi bi-cup-hot"></i> Đồ uống <span data-count="DRINK">0</span></button>
-        <button type="button" data-category="COMBO" role="tab" aria-selected="false"><i class="bi bi-box2-heart"></i> Combo <span data-count="COMBO">0</span></button>
+      <nav class="menu-tabs" aria-label="Đi nhanh đến nhóm món">
+        <button type="button" class="is-active" data-scroll-group="main"><i class="bi bi-egg-fried"></i> Món chính <span data-count="main">0</span></button>
+        <button type="button" data-scroll-group="sweets"><i class="bi bi-cake2"></i> Món ngọt <span data-count="sweets">0</span></button>
+        <button type="button" data-scroll-group="drinks"><i class="bi bi-cup-hot"></i> Đồ uống <span data-count="drinks">0</span></button>
+        <button type="button" data-scroll-group="combos"><i class="bi bi-box2-heart"></i> Combo <span data-count="combos">0</span></button>
       </nav>
       <div id="menuStatus" class="menu-status" role="status">Đang tải thực đơn...</div>
-      <div id="menuGrid" class="menu-grid" aria-live="polite"></div>
+      <div id="menuSections" aria-live="polite"></div>
     </section>
     <footer class="customer-footer">Vui lòng liên hệ nhân viên để gọi món. <span>© 2026 OrderFlow</span></footer>
   </main>
 
+  <div class="customer-payment-overlay" id="customerPaymentOverlay" hidden>
+    <button type="button" class="customer-payment-backdrop" data-close-payment aria-label="Đóng thông báo thanh toán"></button>
+    <section class="customer-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="customerPaymentTitle">
+      <div class="customer-payment-heading" id="customerPaymentHeading">
+        <div><span class="payment-eyebrow"><i class="bi bi-shield-check"></i> THANH TOÁN AN TOÀN</span><h2 id="customerPaymentTitle">Quét mã để thanh toán</h2></div>
+        <button type="button" class="customer-payment-close" data-close-payment aria-label="Đóng"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="customer-payment-body" id="customerPaymentBody">
+        <div class="customer-payment-qr" id="customerPaymentQrFrame">
+          <img id="customerPaymentQr" alt="Mã QR thanh toán">
+          <div class="customer-payment-qr-empty" id="customerPaymentQrEmpty" hidden><i class="bi bi-qr-code"></i><strong>Chưa có ảnh QR</strong><span>Vui lòng nhờ nhân viên hỗ trợ thanh toán.</span></div>
+        </div>
+        <div class="customer-payment-details">
+          <span class="customer-payment-status"><span></span> Đang chờ thanh toán</span>
+          <p class="customer-payment-order-label" id="customerPaymentOrderLabel"></p>
+          <div class="customer-payment-reference"><span>Mã đơn hàng</span><strong id="customerPaymentCode"></strong></div>
+          <div class="customer-payment-total"><span>Số tiền cần thanh toán</span><strong id="customerPaymentAmount"></strong></div>
+          <div class="customer-payment-account" id="customerPaymentAccount" hidden>
+            <div id="customerPaymentAccountNameRow" hidden><span>Chủ tài khoản</span><strong id="customerPaymentAccountName"></strong></div>
+            <div id="customerPaymentAccountNumberRow" hidden><span>Số tài khoản</span><strong id="customerPaymentAccountNumber"></strong></div>
+          </div>
+          <p class="customer-payment-instruction"><i class="bi bi-info-circle"></i> Vui lòng nhập đúng số tiền và nội dung chuyển khoản theo mã đơn.</p>
+        </div>
+      </div>
+      <div class="customer-payment-footer" id="customerPaymentFooter"><i class="bi bi-check-circle"></i> Nhân viên sẽ xác nhận ngay sau khi nhận được thanh toán.</div>
+      <div class="customer-payment-success" id="customerPaymentSuccess" hidden>
+        <span class="customer-payment-success-icon"><i class="bi bi-check-lg"></i></span>
+        <span class="payment-eyebrow">THANH TOÁN THÀNH CÔNG</span>
+        <h2>Cảm ơn Quý khách!</h2>
+        <p>OrderFlow chân thành cảm ơn Quý khách đã thanh toán. Chúc Quý khách ngon miệng và có trải nghiệm thật vui tại nhà hàng.</p>
+        <code id="customerPaymentSuccessCode"></code>
+        <button type="button" class="customer-payment-continue" data-close-payment>Tiếp tục xem thực đơn</button>
+      </div>
+    </section>
+  </div>
+
   <script src="/js/common.js"></script>
-  <script src="/js/customer-menu.js?v=customer-menu-20261127"></script>
+  <script src="/js/customer-menu.js?v=customer-menu-payment-thanks-v3-20261128"></script>
 </body>
 </html>

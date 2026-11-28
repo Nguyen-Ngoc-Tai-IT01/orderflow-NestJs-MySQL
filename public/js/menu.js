@@ -20,6 +20,7 @@
     items: [],
     promotions: [],
     category: 'Món ăn',
+    foodGroupFilter: 'ALL',
     search: '',
     error: '',
     busy: new Set(),
@@ -72,6 +73,21 @@
     });
     $('addMenuLabel').textContent = state.category === 'Combo' ? 'Tạo combo' : 'Thêm món';
     $('addMenu').style.display = state.canManage ? '' : 'none';
+    const foodGroupFilter = $('foodGroupFilter');
+    foodGroupFilter.hidden = state.category !== 'Món ăn';
+    foodGroupFilter.querySelectorAll('[data-food-group-filter]').forEach((button) => {
+      const active = button.dataset.foodGroupFilter === state.foodGroupFilter;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+      const countTarget = button.querySelector('[data-group-count]');
+      if (countTarget) {
+        const group = button.dataset.foodGroupFilter;
+        const count = state.items.filter((item) => !item.isCombo
+          && normalizeCategory(item.category) === 'Món ăn'
+          && (group === 'ALL' || (item.foodGroup || 'Món chính') === group)).length;
+        countTarget.textContent = String(count);
+      }
+    });
   }
 
   function filtered() {
@@ -81,6 +97,8 @@
       .filter((item) => {
         const category = item.isCombo ? 'Combo' : normalizeCategory(item.category);
         if (category !== state.category) return false;
+        if (category === 'Món ăn' && state.foodGroupFilter !== 'ALL'
+          && (item.foodGroup || 'Món chính') !== state.foodGroupFilter) return false;
         if (!keyword) return true;
 
         return util.normalize(item.name).includes(keyword);
@@ -154,7 +172,7 @@
         </div>
 
         <div class="pg-menu-body">
-          <span class="pg-menu-category">${h(item.isCombo ? 'Combo' : normalizeCategory(item.category))}</span>
+          <span class="pg-menu-category">${h(item.isCombo ? 'Combo' : item.category === 'Món ăn' ? `Món ăn · ${item.foodGroup || 'Món chính'}` : normalizeCategory(item.category))}</span>
           <h3>${h(item.name)}</h3>
           ${composition}
           ${priceMarkup}
@@ -277,6 +295,14 @@
               </div>
             </div>
 
+            <label class="pg-field" id="foodGroupField" ${selectedCategory === 'Món ăn' ? '' : 'hidden'}>
+              <span>Nhóm món ăn *</span>
+              <select class="pg-input" name="foodGroup">
+                <option value="Món chính" ${(item?.foodGroup || 'Món chính') === 'Món chính' ? 'selected' : ''}>Món chính</option>
+                <option value="Món ngọt" ${item?.foodGroup === 'Món ngọt' ? 'selected' : ''}>Món ngọt</option>
+              </select>
+            </label>
+
             <label class="pg-switch">
               <input type="checkbox" name="isAvailable" ${!item || item.isAvailable ? 'checked' : ''}>
               <span class="pg-switch-track"></span>
@@ -308,6 +334,7 @@
         const data = new FormData(form);
         const name = String(data.get('name') || '').trim();
         const category = String(data.get('category') || '').trim();
+        const foodGroup = String(data.get('foodGroup') || '').trim();
         const imageUrl = String(data.get('imageUrl') || '').trim();
         const price = Number(data.get('price'));
         const file = data.get('image');
@@ -315,6 +342,9 @@
 
         if (!name) throw new Error('Vui lòng nhập tên món.');
         if (!MENU_CATEGORIES.includes(category)) throw new Error('Vui lòng chọn loại món.');
+        if (category === 'Món ăn' && !['Món chính', 'Món ngọt'].includes(foodGroup)) {
+          throw new Error('Vui lòng chọn nhóm món chính hoặc món ngọt.');
+        }
 
         if (data.get('price') === '' || !Number.isFinite(price) || price < 0) {
           throw new Error('Giá bán phải là số không âm.');
@@ -342,7 +372,14 @@
 
         if (duplicate) throw new Error(`Món "${name}" đã tồn tại trong thực đơn.`);
 
-        const body = { name, price, category, isAvailable, isCombo: false };
+        const body = {
+          name,
+          price,
+          category,
+          foodGroup: category === 'Món ăn' ? foodGroup : null,
+          isAvailable,
+          isCombo: false,
+        };
 
         if (editing) body.imageUrl = imageUrl;
         else if (imageUrl) body.imageUrl = imageUrl;
@@ -376,6 +413,12 @@
 
     const form = modal.body.querySelector('form');
     bindImagePreview(form);
+    const foodGroupField = form.querySelector('#foodGroupField');
+    form.querySelectorAll('input[name="category"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        foodGroupField.hidden = radio.value !== 'Món ăn';
+      });
+    });
   }
 
   function comboForm(item = null) {
@@ -533,6 +576,14 @@
       const button = event.target.closest('[data-menu-category]');
       if (!button) return;
       state.category = button.dataset.menuCategory;
+      renderFilters();
+      render();
+    });
+
+    $('foodGroupFilter').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-food-group-filter]');
+      if (!button) return;
+      state.foodGroupFilter = button.dataset.foodGroupFilter;
       renderFilters();
       render();
     });

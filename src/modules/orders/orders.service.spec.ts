@@ -4,6 +4,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Order } from './entities/order.entity';
 import { OrdersService } from './orders.service';
+import { CustomersService } from '../customer.module';
+import { PromotionsService } from '../promotions/promotions.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -14,6 +16,8 @@ describe('OrdersService', () => {
         OrdersService,
         { provide: getRepositoryToken(Order), useValue: {} },
         { provide: DataSource, useValue: {} },
+        { provide: CustomersService, useValue: {} },
+        { provide: PromotionsService, useValue: {} },
       ],
     }).compile();
 

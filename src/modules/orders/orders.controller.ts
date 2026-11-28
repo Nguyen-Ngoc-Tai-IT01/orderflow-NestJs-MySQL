@@ -1,8 +1,11 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
+  Optional,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -22,17 +25,39 @@ import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
 import { UpdateOrderItemPreparedDto } from './dto/update-order-item-prepared.dto';
 import { UpdateOrderCustomerDto } from './dto/update-order-customer.dto';
 import { OrderStatus } from './entities/order.entity';
+import { CustomerDisplayEventsService } from './customer-display-events.service';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    @Optional() private readonly customerDisplay?: CustomerDisplayEventsService,
+  ) {}
+
+  private async notifyCustomerDisplay(order: Awaited<ReturnType<OrdersService['create']>>) {
+    if (!this.customerDisplay) return;
+    if (order.paymentStatus !== 'UNPAID' || order.paymentMethod !== 'TRANSFER') return;
+    const payment = await this.ordersService.getPaymentQr(order.id);
+    this.customerDisplay?.showPayment({
+      code: order.code,
+      amount: Number(payment.amount),
+      imageUrl: payment.imageUrl,
+      configured: payment.configured,
+      accountName: payment.accountName,
+      accountNumber: payment.accountNumber,
+      addInfo: payment.addInfo,
+      orderLabel: order.orderType === 'Takeaway' ? 'Mang về' : `Bàn ${order.tableNumber}`,
+    });
+  }
 
   // POST /orders
   // Tạo đơn hàng mới
   @Post()
-  create(@Body() createOrderDto: CreateOrderDto) {
-    return this.ordersService.create(createOrderDto);
+  async create(@Body() createOrderDto: CreateOrderDto) {
+    const order = await this.ordersService.create(createOrderDto);
+    await this.notifyCustomerDisplay(order);
+    return order;
   }
 
   // GET /orders
@@ -66,12 +91,36 @@ export class OrdersController {
     return this.ordersService.getPaymentQr(id);
   }
 
+  @Post(':id/customer-display')
+  async showPaymentToCustomer(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    const order = await this.ordersService.findOne(id);
+    if (order.paymentStatus !== 'UNPAID' || order.paymentMethod !== 'TRANSFER') {
+      throw new BadRequestException('Chỉ có thể hiển thị đơn chuyển khoản chưa thanh toán.');
+    }
+    await this.notifyCustomerDisplay(order);
+    return { message: 'Đã gửi thông tin thanh toán đến màn hình khách hàng.' };
+  }
+
+  @Delete(':id/customer-display')
+  async hidePaymentFromCustomer(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    const order = await this.ordersService.findOne(id);
+    this.customerDisplay?.dismissPayment(order.code);
+    return { message: 'Đã ẩn cửa sổ thanh toán trên màn hình khách hàng.' };
+  }
+
   @Patch(':id/payment-method')
   updatePaymentMethod(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: ConfirmPaymentDto,
   ) {
-    return this.ordersService.updatePaymentMethod(id, dto.paymentMethod);
+    return this.ordersService.updatePaymentMethod(id, dto.paymentMethod).then(async (order) => {
+      if (order.paymentMethod === 'TRANSFER' && order.paymentStatus === 'UNPAID') {
+        await this.notifyCustomerDisplay(order);
+      } else {
+        this.customerDisplay?.dismissPayment(order.code);
+      }
+      return order;
+    });
   }
 
   @Patch(':id/customer')
@@ -87,7 +136,10 @@ export class OrdersController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: ConfirmPaymentDto,
   ) {
-    return this.ordersService.markPaid(id, dto.paymentMethod);
+    return this.ordersService.markPaid(id, dto.paymentMethod).then((order) => {
+      this.customerDisplay?.paymentReceived(order.code);
+      return order;
+    });
   }
 
   // PATCH /orders/:id/status
@@ -103,6 +155,9 @@ export class OrdersController {
     if (request.user.role === Role.EMPLOYEE && updateOrderDto.status === OrderStatus.CANCELLED) {
       throw new ForbiddenException('Nhân viên không có quyền hủy đơn hàng');
     }
-    return this.ordersService.updateStatus(id, updateOrderDto.status);
+    return this.ordersService.updateStatus(id, updateOrderDto.status).then((order) => {
+      if (order.status === OrderStatus.CANCELLED) this.customerDisplay?.dismissPayment(order.code);
+      return order;
+    });
   }
 }

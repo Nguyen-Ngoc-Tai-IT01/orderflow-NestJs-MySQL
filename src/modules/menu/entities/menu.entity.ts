@@ -31,6 +31,9 @@ export class MenuItem {
   @Index()
   category!: string;
 
+  @Column({ type: 'varchar', name: 'food_group', length: 20, nullable: true })
+  foodGroup?: string | null;
+
   @Column({ name: 'image_url', nullable: true })
   imageUrl?: string;
 

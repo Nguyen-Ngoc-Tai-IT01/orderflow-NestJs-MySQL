@@ -126,6 +126,8 @@
 .checkout-member-reward { margin-top: 4px !important; }
 .checkout-content .payment-info .payment-benefit { margin:0; padding:7px 10px; border-radius:8px; background:#e8f7ee; color:#087a4c; font-size:14px !important; font-weight:700; }
 .checkout-content .payment-info .payment-benefit.gift { background:#fff4e4; color:#8b5b12; }
+.customer-display-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 5px; }
+.customer-display-actions .customer-display-trigger { min-height: 36px; }
 @media (max-width: 920px) { .checkout-main-grid { grid-template-columns: 1fr; } .checkout-cart { position: static; } }
 @media (max-width: 920px) { .checkout-payment-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .payment-method-grid,.checkout-payment-controls .payment-method-grid,.checkout-member-fields { grid-template-columns: 1fr; } .checkout-payment-buttons .of-btn { width: 100%; justify-content: center; } .checkout-payment-total { font-size: 15px; } }

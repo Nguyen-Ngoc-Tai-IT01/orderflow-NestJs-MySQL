@@ -70,6 +70,27 @@
     gap: 10px;
 }
 
+.food-group-filter {
+    gap: 8px;
+    margin-top: -8px;
+}
+
+.food-group-filter[hidden] {
+    display: none;
+}
+
+.food-group-filter .menu-category-tab {
+    min-height: 34px;
+    padding: 0 13px;
+    font-size: 12px;
+}
+
+.food-group-filter .menu-category-tab span {
+    margin-left: 4px;
+    color: var(--text-muted, #718078);
+    font-size: 11px;
+}
+
 .menu-category-tab {
     min-height: 40px;
     padding: 0 18px;

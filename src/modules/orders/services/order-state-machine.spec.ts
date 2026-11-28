@@ -2,8 +2,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { assertCanTransition } from './order-state-machine';
 import { OrderStatus } from '../entities/order.entity';
-import { describe, it } from 'node:test';
-import { expect } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
 describe('order state machine', () => {
   it('allows only the next preparation state', () => {

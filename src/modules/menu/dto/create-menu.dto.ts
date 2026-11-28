@@ -41,6 +41,12 @@ export class CreateMenuItemDto {
   category!: string;
 
   @IsOptional()
+  @IsIn(['Món chính', 'Món ngọt'], {
+    message: 'Nhóm món ăn phải là Món chính hoặc Món ngọt',
+  })
+  foodGroup?: string | null;
+
+  @IsOptional()
   @IsString()
   @MaxLength(2048)
   imageUrl?: string;

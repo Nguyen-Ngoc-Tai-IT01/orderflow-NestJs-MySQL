@@ -84,6 +84,11 @@
                     <button type="button" class="menu-category-tab" data-menu-category="Đồ uống" aria-pressed="false">Đồ uống</button>
                     <button type="button" class="menu-category-tab" data-menu-category="Combo" aria-pressed="false">Combo</button>
                 </div>
+                <div class="pg-filters menu-category-tabs food-group-filter" id="foodGroupFilter" role="group" aria-label="Lọc nhóm món ăn" hidden>
+                    <button type="button" class="menu-category-tab is-active" data-food-group-filter="ALL" aria-pressed="true">Tất cả món ăn <span data-group-count="ALL">0</span></button>
+                    <button type="button" class="menu-category-tab" data-food-group-filter="Món chính" aria-pressed="false">Món chính <span data-group-count="Món chính">0</span></button>
+                    <button type="button" class="menu-category-tab" data-food-group-filter="Món ngọt" aria-pressed="false">Món ngọt <span data-group-count="Món ngọt">0</span></button>
+                </div>
 
                 <div id="pageLoading" class="loading-state" hidden>
                     <div class="loading-spinner"></div>
@@ -104,6 +109,6 @@
 <!-- Thứ tự quan trọng -->
 <script src="/js/common.js"></script>
 <script src="/js/pages-common.js"></script>
-<script src="/js/menu.js?v=menu-button-label-size-20261126"></script>
+  <script src="/js/menu.js?v=menu-food-groups-20261128"></script>
 </body>
 </html>

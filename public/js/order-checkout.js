@@ -454,6 +454,11 @@
   async function loadTransferQr(order) {
     const requestVersion = ++qrRequestVersion;
     const info = $('paymentInfo');
+    const customerDisplayActions = `
+      <div class="customer-display-actions">
+        <button type="button" class="of-btn of-btn-sm of-btn-ghost customer-display-trigger" data-show-customer-payment><i class="bi bi-display"></i> Hiển thị QR cho khách hàng</button>
+        <button type="button" class="of-btn of-btn-sm of-btn-ghost customer-display-trigger" data-hide-customer-payment><i class="bi bi-eye-slash"></i> Ẩn cửa sổ QR</button>
+      </div>`;
     info.innerHTML = '<p>Đang tải mã QR thanh toán...</p>';
     try {
       const result = await http.get(`/orders/${encodeURIComponent(order.id)}/payment-qr`);
@@ -468,7 +473,7 @@
           ${rewardMessage(order)}
           <p class="payment-warning">Nhân viên chỉ xác nhận sau khi kiểm tra tiền đã vào tài khoản.</p>
           <span class="payment-amount">${h(fmt.currency(order.totalAmount))}</span>
-          <span>Nội dung chuyển khoản</span><code>${h(order.code)}</code>`;
+          <span>Nội dung chuyển khoản</span><code>${h(order.code)}</code>${customerDisplayActions}`;
         return;
       }
       info.innerHTML = `
@@ -480,10 +485,11 @@
         <span class="payment-amount">${h(fmt.currency(order.totalAmount))}</span>
         <span>Nhập số tiền trên và nội dung chuyển khoản</span><code>${h(order.code)}</code>
         ${rewardMessage(order)}
-        <p class="payment-warning">Nhân viên xác nhận sau khi kiểm tra tiền đã vào tài khoản.</p>`;
+        <p class="payment-warning">Nhân viên xác nhận sau khi kiểm tra tiền đã vào tài khoản.</p>
+        ${customerDisplayActions}`;
       const image = info.querySelector('img');
       image.addEventListener('error', () => {
-        info.innerHTML = `<strong>Không tìm thấy ảnh QR tại cấu hình.</strong><p>Đặt ảnh tại public/payment-qr.png hoặc kiểm tra PAYMENT_QR_IMAGE_PATH.</p><p>Khách nhập số tiền và nội dung chuyển khoản theo thông tin bên dưới.</p><span class="payment-amount">${h(fmt.currency(order.totalAmount))}</span><code>${h(order.code)}</code>`;
+        info.innerHTML = `<strong>Không tìm thấy ảnh QR tại cấu hình.</strong><p>Đặt ảnh tại public/payment-qr.png hoặc kiểm tra PAYMENT_QR_IMAGE_PATH.</p><p>Khách nhập số tiền và nội dung chuyển khoản theo thông tin bên dưới.</p><span class="payment-amount">${h(fmt.currency(order.totalAmount))}</span><code>${h(order.code)}</code>${customerDisplayActions}`;
       }, { once: true });
     } catch (error) {
       if (requestVersion !== qrRequestVersion || state.paymentMethod !== 'TRANSFER') return;
@@ -680,6 +686,25 @@
   async function init() {
     $('confirmPayment').addEventListener('click', confirmPayment);
     $('cancelUnpaidOrder').addEventListener('click', cancelPendingOrder);
+    $('paymentInfo').addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-show-customer-payment], [data-hide-customer-payment]');
+      if (!button || !state.order) return;
+      button.disabled = true;
+      try {
+        const endpoint = `/orders/${encodeURIComponent(state.order.id)}/customer-display`;
+        if (button.matches('[data-hide-customer-payment]')) {
+          await http.delete(endpoint);
+          ui.toast('Đã ẩn cửa sổ QR trên trang khách hàng.');
+        } else {
+          await http.post(endpoint, {});
+          ui.toast('Đã hiển thị QR thanh toán trên trang khách hàng.');
+        }
+      } catch (error) {
+        ui.toast(error.message || 'Không thể hiển thị QR cho khách hàng.', 'error');
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    });
     bindMemberFields();
 
     let returnedMemberDraft = null;
